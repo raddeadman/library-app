@@ -11,6 +11,8 @@ import { UsersService } from './users.service';
 export class UsersController {
   constructor(private usersService: UsersService) {}
 
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(RoleName.ADMIN, RoleName.LIBRARIAN)
   @Get('borrowers')
   findBorrowers() {
     return this.usersService.findBorrowers();
