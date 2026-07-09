@@ -49,13 +49,13 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
   }
 
   return (
-    <div className="relative flex min-h-full flex-col overflow-y-auto bg-[#241a10]">
+    <div className="relative flex h-screen flex-col overflow-hidden bg-[#241a10]">
       <div
         aria-hidden
         className="tablet-texture pointer-events-none absolute inset-0"
       />
 
-      <div className="relative z-40 flex items-center justify-end gap-3 px-6 pt-6 text-xs text-stone-300">
+      <div className="relative z-40 flex flex-shrink-0 items-center justify-end gap-3 px-6 pt-3 text-xs text-stone-300">
         {isStaff && (
           <Link
             to="/borrow-list"
@@ -85,21 +85,17 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
         </button>
       </div>
 
-      <header className="relative z-10 px-6 pt-6 pb-6 text-center sm:pt-10">
+      <header className="relative z-10 flex-shrink-0 px-6 pt-2 pb-2 text-center">
         <p className="text-xs font-medium uppercase tracking-[0.35em] text-amber-300/70">
           Ex Libris
         </p>
-        <h1 className="font-display mt-4 bg-gradient-to-b from-amber-100 to-amber-200/70 bg-clip-text text-4xl font-bold tracking-tight text-transparent sm:text-6xl">
+        <h1 className="font-display mt-1 bg-gradient-to-b from-amber-100 to-amber-200/70 bg-clip-text text-3xl font-bold tracking-tight text-transparent sm:text-5xl">
           Public Library
         </h1>
-        <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-stone-300 sm:text-base">
-          Drag, scroll, or turn the arrow keys through {books.length} classics from the stacks.
-          Cover art borrowed, with thanks, from the Open Library.
-        </p>
       </header>
 
-      <main className="relative z-10 flex flex-1 flex-col px-4 sm:px-6">
-        <div className="relative flex-1 min-h-[70vh] w-full">
+      <main className="relative z-10 flex min-h-0 flex-1 flex-col px-4 sm:px-6">
+        <div className="relative min-h-0 flex-1 w-full">
           {hasResults ? (
             <CircularGallery
               key={galleryItems.map((i) => i.text).join('|')}
@@ -123,7 +119,7 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
           )}
         </div>
 
-        <div className="mx-auto mt-4 flex w-full max-w-md flex-col items-center gap-3 sm:mt-8">
+        <div className="mx-auto mt-2 flex w-full max-w-md flex-shrink-0 flex-col items-center gap-2">
           <div className="group relative w-full">
             <svg
               className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-stone-500 transition-colors group-focus-within:text-amber-300"
@@ -167,7 +163,7 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
         </div>
       </main>
 
-      <footer className="relative z-10 mt-auto px-6 py-8 text-center text-xs text-stone-500">
+      <footer className="relative z-10 flex-shrink-0 px-6 py-2 text-center text-xs text-stone-500">
         Book covers courtesy of{' '}
         <a
           href="https://openlibrary.org"

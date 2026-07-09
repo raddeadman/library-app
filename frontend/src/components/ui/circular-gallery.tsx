@@ -10,6 +10,8 @@ interface GalleryItem {
 }
 
 const CLICK_MOVE_THRESHOLD = 6;
+const HEIGHT_RATIO = 0.68;
+const BOOK_ASPECT = 933 / 1200;
 
 function debounce<T extends (...args: any[]) => void>(func: T, wait: number) {
   let timeout: number;
@@ -281,7 +283,6 @@ class Media {
   program!: Program;
   plane!: Mesh;
   title!: Title;
-  scale!: number;
   padding!: number;
   width!: number;
   radius!: number;
@@ -440,9 +441,16 @@ class Media {
         this.plane.program.uniforms.uViewportSizes.value = [this.viewport.width, this.viewport.height];
       }
     }
-    this.scale = this.screen.height / 1500;
-    this.plane.scale.y = (this.viewport.height * (1200 * this.scale)) / this.screen.height;
-    this.plane.scale.x = (this.viewport.width * (933 * this.scale)) / this.screen.width;
+    // Size the book relative to *this container's own* rendered height, never
+    // an absolute viewport fraction — the canvas can only ever draw within its
+    // own box, so anything sized off the wider page just gets clipped the
+    // moment the container ends up shorter than that target.
+    // viewport.height maps 1:1 to screen.height by construction (that's how
+    // the camera's viewport was derived), so this ratio is exactly the
+    // fraction of the container's pixel height the book will occupy, with
+    // room left under it for the title.
+    this.plane.scale.y = this.viewport.height * HEIGHT_RATIO;
+    this.plane.scale.x = this.plane.scale.y * BOOK_ASPECT;
     this.plane.program.uniforms.uPlaneSizes.value = [this.plane.scale.x, this.plane.scale.y];
     this.padding = 2;
     this.width = this.plane.scale.x + this.padding;
