@@ -9,11 +9,7 @@ function dueDate(dateBorrowed: string, borrowPeriod: number): string {
   return due.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-interface ReturnBookButtonProps {
-  token: string
-}
-
-export function ReturnBookButton({ token }: ReturnBookButtonProps) {
+export function ReturnBookButton() {
   const [open, setOpen] = useState(false)
   const [borrows, setBorrows] = useState<BorrowRecord[]>([])
   const [loading, setLoading] = useState(false)
@@ -24,17 +20,17 @@ export function ReturnBookButton({ token }: ReturnBookButtonProps) {
     if (!open) return
     setLoading(true)
     setError(null)
-    getMyBorrows(token)
+    getMyBorrows()
       .then((all) => setBorrows(all.filter((b) => !b.returnedAt)))
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load your borrows'))
       .finally(() => setLoading(false))
-  }, [open, token])
+  }, [open])
 
   async function handleReturn(borrowId: string) {
     setReturningId(borrowId)
     setError(null)
     try {
-      await returnBorrow(token, borrowId)
+      await returnBorrow(borrowId)
       setBorrows((prev) => prev.filter((b) => b.id !== borrowId))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not return this book')

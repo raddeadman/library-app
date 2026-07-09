@@ -16,9 +16,9 @@ class AuthenticatedUserDto {
 }
 
 export class LoginResponseDto {
-  @ApiProperty({ description: 'JWT to send as a Bearer token on subsequent requests' })
-  accessToken: string;
-
-  @ApiProperty({ type: AuthenticatedUserDto })
+  @ApiProperty({
+    description: 'Authenticated user. The JWT is set as an httpOnly "access_token" cookie.',
+    type: AuthenticatedUserDto,
+  })
   user: AuthenticatedUserDto;
 }

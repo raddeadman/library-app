@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { GalleryPage } from '@/components/app/GalleryPage'
 import { BorrowListPage } from '@/components/app/BorrowListPage'
 import { AdminPage } from '@/components/app/AdminPage'
 import { LoginScreen } from '@/components/app/LoginScreen'
+import { logout } from '@/lib/api'
 import type { LoginResult } from '@/lib/api'
 
 const SESSION_STORAGE_KEY = 'rbac-app-session'
@@ -25,10 +26,20 @@ function App() {
     setSession(result)
   }
 
-  function handleLogout() {
+  function clearSession() {
     localStorage.removeItem(SESSION_STORAGE_KEY)
     setSession(null)
   }
+
+  function handleLogout() {
+    logout().catch(() => {})
+    clearSession()
+  }
+
+  useEffect(() => {
+    window.addEventListener('auth:unauthorized', clearSession)
+    return () => window.removeEventListener('auth:unauthorized', clearSession)
+  }, [])
 
   if (!session) {
     return <LoginScreen onLogin={handleLogin} />
@@ -40,14 +51,8 @@ function App() {
   return (
     <Routes>
       <Route path="/" element={<GalleryPage session={session} onLogout={handleLogout} />} />
-      <Route
-        path="/borrow-list"
-        element={isStaff ? <BorrowListPage token={session.accessToken} /> : <Navigate to="/" replace />}
-      />
-      <Route
-        path="/admin"
-        element={isAdmin ? <AdminPage token={session.accessToken} /> : <Navigate to="/" replace />}
-      />
+      <Route path="/borrow-list" element={isStaff ? <BorrowListPage /> : <Navigate to="/" replace />} />
+      <Route path="/admin" element={isAdmin ? <AdminPage /> : <Navigate to="/" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

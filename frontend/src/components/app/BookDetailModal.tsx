@@ -9,7 +9,7 @@ import type { BookStatus, Borrower } from '@/lib/api'
 interface BookDetailModalProps {
   book: Book
   onClose: () => void
-  session: { token: string; roles: string[] }
+  session: { roles: string[] }
 }
 
 export function BookDetailModal({ book, onClose, session }: BookDetailModalProps) {
@@ -56,7 +56,7 @@ export function BookDetailModal({ book, onClose, session }: BookDetailModalProps
     setLendError(null)
     setLendSuccess(false)
     try {
-      await lendBook(session.token, {
+      await lendBook({
         bookId: status.id,
         userId: selectedBorrowerId,
         borrowPeriod,

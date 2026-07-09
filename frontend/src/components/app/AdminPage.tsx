@@ -14,11 +14,7 @@ import { useDebouncedValue } from '@/lib/useDebouncedValue'
 
 const ROLES = ['ADMIN', 'LIBRARIAN', 'USER']
 
-interface AdminPageProps {
-  token: string
-}
-
-export function AdminPage({ token }: AdminPageProps) {
+export function AdminPage() {
   const [tab, setTab] = useState<'users' | 'books'>('users')
 
   return (
@@ -64,13 +60,13 @@ export function AdminPage({ token }: AdminPageProps) {
           </button>
         </div>
 
-        <div className="mt-8">{tab === 'users' ? <UsersTab token={token} /> : <BooksTab token={token} />}</div>
+        <div className="mt-8">{tab === 'users' ? <UsersTab /> : <BooksTab />}</div>
       </div>
     </div>
   )
 }
 
-function UsersTab({ token }: { token: string }) {
+function UsersTab() {
   const [users, setUsers] = useState<AdminUser[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -82,13 +78,13 @@ function UsersTab({ token }: { token: string }) {
   function loadUsers() {
     setLoading(true)
     setError(null)
-    getAllUsers(token)
+    getAllUsers()
       .then(setUsers)
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load users'))
       .finally(() => setLoading(false))
   }
 
-  useEffect(loadUsers, [token])
+  useEffect(loadUsers, [])
 
   function startEdit(user: AdminUser) {
     setEditingId(user.id)
@@ -106,10 +102,10 @@ function UsersTab({ token }: { token: string }) {
     setSaving(true)
     setSaveError(null)
     try {
-      await updateUser(token, user.id, { name: form.name, email: form.email, phone: form.phone })
+      await updateUser(user.id, { name: form.name, email: form.email, phone: form.phone })
       const currentRole = user.roles[0]?.role.name
       if (form.role !== currentRole) {
-        await changeUserRole(token, user.id, form.role)
+        await changeUserRole(user.id, form.role)
       }
       setEditingId(null)
       loadUsers()
@@ -228,7 +224,7 @@ interface BookFormState {
 
 const EMPTY_BOOK_FORM: BookFormState = { title: '', author: '', isbn: '', copies: '1' }
 
-function BooksTab({ token }: { token: string }) {
+function BooksTab() {
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search, 1000)
 
@@ -255,7 +251,7 @@ function BooksTab({ token }: { token: string }) {
       .finally(() => setLoading(false))
   }
 
-  useEffect(loadBooks, [debouncedSearch, token])
+  useEffect(loadBooks, [debouncedSearch])
 
   function startEdit(book: Book) {
     setEditingId(book.id)
@@ -273,7 +269,7 @@ function BooksTab({ token }: { token: string }) {
     setSaving(true)
     setSaveError(null)
     try {
-      await updateBook(token, bookId, {
+      await updateBook(bookId, {
         title: editForm.title,
         author: editForm.author,
         isbn: editForm.isbn || undefined,
@@ -293,7 +289,7 @@ function BooksTab({ token }: { token: string }) {
     setAdding(true)
     setAddError(null)
     try {
-      await createBook(token, {
+      await createBook({
         title: addForm.title,
         author: addForm.author,
         isbn: addForm.isbn || undefined,

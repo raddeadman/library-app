@@ -23,7 +23,6 @@ export interface AuthUser {
 }
 
 export interface LoginResult {
-  accessToken: string
   user: AuthUser
 }
 
@@ -59,11 +58,16 @@ class ApiError extends Error {}
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       ...init?.headers,
     },
   })
+
+  if (res.status === 401) {
+    window.dispatchEvent(new CustomEvent('auth:unauthorized'))
+  }
 
   if (!res.ok) {
     let message = `Request failed (${res.status})`
@@ -82,10 +86,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>
 }
 
-function authHeader(token: string): HeadersInit {
-  return { Authorization: `Bearer ${token}` }
-}
-
 export function getBookStatus(isbn: string): Promise<BookStatus> {
   return request(`/books/isbn/${isbn}`)
 }
@@ -101,52 +101,50 @@ export function login(username: string, password: string): Promise<LoginResult> 
   })
 }
 
-export function lendBook(
-  token: string,
-  data: { bookId: string; userId: string; borrowPeriod: number },
-): Promise<BorrowRecord> {
+export function logout(): Promise<void> {
+  return request('/auth/logout', { method: 'POST' })
+}
+
+export function lendBook(data: {
+  bookId: string
+  userId: string
+  borrowPeriod: number
+}): Promise<BorrowRecord> {
   return request('/borrowed/lend', {
     method: 'POST',
-    headers: authHeader(token),
     body: JSON.stringify(data),
   })
 }
 
-export function getMyBorrows(token: string): Promise<BorrowRecord[]> {
-  return request('/borrowed/me', { headers: authHeader(token) })
+export function getMyBorrows(): Promise<BorrowRecord[]> {
+  return request('/borrowed/me')
 }
 
-export function getAllBorrows(token: string): Promise<BorrowRecord[]> {
-  return request('/borrowed', { headers: authHeader(token) })
+export function getAllBorrows(): Promise<BorrowRecord[]> {
+  return request('/borrowed')
 }
 
-export function returnBorrow(token: string, borrowId: string): Promise<BorrowRecord> {
-  return request(`/borrowed/${borrowId}/return`, {
-    method: 'PATCH',
-    headers: authHeader(token),
-  })
+export function returnBorrow(borrowId: string): Promise<BorrowRecord> {
+  return request(`/borrowed/${borrowId}/return`, { method: 'PATCH' })
 }
 
-export function getAllUsers(token: string): Promise<AdminUser[]> {
-  return request('/users', { headers: authHeader(token) })
+export function getAllUsers(): Promise<AdminUser[]> {
+  return request('/users')
 }
 
 export function updateUser(
-  token: string,
   id: string,
   data: { name?: string; email?: string; phone?: string },
 ): Promise<AdminUser> {
   return request(`/users/${id}`, {
     method: 'PATCH',
-    headers: authHeader(token),
     body: JSON.stringify(data),
   })
 }
 
-export function changeUserRole(token: string, id: string, role: string): Promise<AdminUser> {
+export function changeUserRole(id: string, role: string): Promise<AdminUser> {
   return request(`/users/${id}/role`, {
     method: 'PATCH',
-    headers: authHeader(token),
     body: JSON.stringify({ role }),
   })
 }
@@ -156,25 +154,24 @@ export function getBooks(search?: string): Promise<Book[]> {
   return request(`/books${query}`)
 }
 
-export function createBook(
-  token: string,
-  data: { title: string; author: string; isbn?: string; copies?: number },
-): Promise<Book> {
+export function createBook(data: {
+  title: string
+  author: string
+  isbn?: string
+  copies?: number
+}): Promise<Book> {
   return request('/books', {
     method: 'POST',
-    headers: authHeader(token),
     body: JSON.stringify(data),
   })
 }
 
 export function updateBook(
-  token: string,
   id: string,
   data: { title?: string; author?: string; isbn?: string; copies?: number },
 ): Promise<Book> {
   return request(`/books/${id}`, {
     method: 'PATCH',
-    headers: authHeader(token),
     body: JSON.stringify(data),
   })
 }

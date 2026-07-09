@@ -180,10 +180,10 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
         <BookDetailModal
           book={selectedBook}
           onClose={() => setSelectedBook(null)}
-          session={{ token: session.accessToken, roles: session.user.roles }}
+          session={{ roles: session.user.roles }}
         />
       )}
-      <ReturnBookButton token={session.accessToken} />
+      <ReturnBookButton />
     </div>
   )
 }

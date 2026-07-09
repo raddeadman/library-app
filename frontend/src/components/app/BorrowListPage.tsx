@@ -13,11 +13,7 @@ function dueDate(dateBorrowed: string, borrowPeriod: number): string {
   return formatDate(due.toISOString())
 }
 
-interface BorrowListPageProps {
-  token: string
-}
-
-export function BorrowListPage({ token }: BorrowListPageProps) {
+export function BorrowListPage() {
   const [borrows, setBorrows] = useState<BorrowRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -25,11 +21,11 @@ export function BorrowListPage({ token }: BorrowListPageProps) {
   useEffect(() => {
     setLoading(true)
     setError(null)
-    getAllBorrows(token)
+    getAllBorrows()
       .then(setBorrows)
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load borrow list'))
       .finally(() => setLoading(false))
-  }, [token])
+  }, [])
 
   const activeCount = borrows.filter((b) => !b.returnedAt).length
 

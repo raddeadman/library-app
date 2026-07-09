@@ -36,6 +36,21 @@
         ]
       }
     },
+    "/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Clear the access-token cookie",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/users/borrowers": {
       "get": {
         "operationId": "UsersController_findBorrowers",
@@ -626,16 +641,16 @@
       "LoginResponseDto": {
         "type": "object",
         "properties": {
-          "accessToken": {
-            "type": "string",
-            "description": "JWT to send as a Bearer token on subsequent requests"
-          },
           "user": {
-            "$ref": "#/components/schemas/AuthenticatedUserDto"
+            "description": "Authenticated user. The JWT is set as an httpOnly \"access_token\" cookie.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AuthenticatedUserDto"
+              }
+            ]
           }
         },
         "required": [
-          "accessToken",
           "user"
         ]
       },
