@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Modal } from './Modal'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import type { Book } from '@/data/books'
 import { coverUrl } from '@/data/books'
 import { getBookStatus, getBorrowers, lendBook } from '@/lib/api'
@@ -71,7 +81,8 @@ export function BookDetailModal({ book, onClose, session }: BookDetailModalProps
   }
 
   return (
-    <Modal onClose={onClose} labelledBy="book-detail-title">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-md rounded-3xl border border-amber-100/10 bg-[#1c130c] p-6 shadow-[0_20px_60px_rgba(0,0,0,0.6)] sm:max-w-md">
       <div className="flex gap-4">
         <img
           src={coverUrl(book.isbn)}
@@ -79,9 +90,13 @@ export function BookDetailModal({ book, onClose, session }: BookDetailModalProps
           className="h-40 w-28 flex-shrink-0 rounded-lg bg-amber-50/5 object-cover shadow-lg"
         />
         <div className="min-w-0">
-          <h2 id="book-detail-title" className="font-display text-lg font-bold leading-snug text-amber-50">
+          <DialogTitle
+            render={
+              <h2 className="font-display text-lg font-bold leading-snug text-amber-50" />
+            }
+          >
             {book.title}
-          </h2>
+          </DialogTitle>
           <p className="mt-1 text-sm text-stone-400">{book.author}</p>
           <a
             href={`https://openlibrary.org/isbn/${book.isbn}`}
@@ -123,51 +138,51 @@ export function BookDetailModal({ book, onClose, session }: BookDetailModalProps
           <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Lend this book</p>
 
           <div>
-            <label className="mb-1 block text-xs text-stone-400" htmlFor="borrower">
+            <Label className="mb-1 text-xs text-stone-400" htmlFor="borrower">
               Borrower
-            </label>
-            <select
-              id="borrower"
-              required
-              value={selectedBorrowerId}
-              onChange={(e) => setSelectedBorrowerId(e.target.value)}
-              className="w-full rounded-lg border border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-600/60"
-            >
-              <option value="" disabled>
-                {borrowers.length ? 'Select a user…' : 'No borrowers found'}
-              </option>
-              {borrowers.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
+            </Label>
+            <Select value={selectedBorrowerId} onValueChange={(value) => setSelectedBorrowerId(value ?? '')}>
+              <SelectTrigger
+                id="borrower"
+                className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60 [&_svg]:text-stone-400"
+              >
+                <SelectValue placeholder={borrowers.length ? 'Select a user…' : 'No borrowers found'} />
+              </SelectTrigger>
+              <SelectContent className="border-amber-100/10 bg-[#1c130c] text-stone-100">
+                {borrowers.map((b) => (
+                  <SelectItem key={b.id} value={b.id}>
+                    {b.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div>
-            <label className="mb-1 block text-xs text-stone-400" htmlFor="period">
+            <Label className="mb-1 text-xs text-stone-400" htmlFor="period">
               Borrow period (days)
-            </label>
-            <input
+            </Label>
+            <Input
               id="period"
               type="number"
               min={1}
               required
               value={borrowPeriod}
               onChange={(e) => setBorrowPeriod(Number(e.target.value))}
-              className="w-full rounded-lg border border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-600/60"
+              className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
             />
           </div>
 
-          <button
+          <Button
             type="submit"
             disabled={lending || !borrowers.length}
-            className="w-full rounded-lg bg-red-800 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-auto w-full bg-red-800 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700"
           >
             {lending ? 'Lending…' : 'Lend book'}
-          </button>
+          </Button>
         </form>
       )}
-    </Modal>
+      </DialogContent>
+    </Dialog>
   )
 }

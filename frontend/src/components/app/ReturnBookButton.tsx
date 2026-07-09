@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Modal } from './Modal'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { Skeleton } from '@/components/ui/skeleton'
 import { getMyBorrows, returnBorrow } from '@/lib/api'
 import type { BorrowRecord } from '@/lib/api'
 
@@ -41,27 +43,32 @@ export function ReturnBookButton() {
 
   return (
     <>
-      <button
+      <Button
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Return a book"
-        className="fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-full bg-red-800 px-5 py-3.5 text-sm font-semibold text-white shadow-[0_10px_35px_rgba(122,32,32,0.5)] transition hover:bg-red-700 hover:shadow-[0_10px_40px_rgba(122,32,32,0.65)] active:scale-95"
+        className="fixed bottom-6 right-6 z-40 h-auto gap-2 rounded-full bg-red-800 px-5 py-3.5 text-sm font-semibold text-white shadow-[0_10px_35px_rgba(122,32,32,0.5)] hover:bg-red-700 hover:shadow-[0_10px_40px_rgba(122,32,32,0.65)] active:scale-95"
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M9 14 4 9l5-5" />
           <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11" />
         </svg>
         Return a book
-      </button>
+      </Button>
 
-      {open && (
-        <Modal onClose={() => setOpen(false)} labelledBy="return-book-title">
-          <h2 id="return-book-title" className="font-display text-lg font-bold text-amber-50">
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-md rounded-3xl border border-amber-100/10 bg-[#1c130c] p-6 shadow-[0_20px_60px_rgba(0,0,0,0.6)] sm:max-w-md">
+          <DialogTitle render={<h2 className="font-display text-lg font-bold text-amber-50" />}>
             Return a book
-          </h2>
+          </DialogTitle>
 
           <div className="mt-4">
-            {loading && <p className="text-sm text-stone-400">Loading your borrows…</p>}
+            {loading && (
+              <div className="space-y-2">
+                <Skeleton className="h-14 w-full bg-amber-50/5" />
+                <Skeleton className="h-14 w-full bg-amber-50/5" />
+              </div>
+            )}
             {error && <p className="text-sm text-red-400">{error}</p>}
 
             {!loading && borrows.length === 0 && (
@@ -78,20 +85,22 @@ export function ReturnBookButton() {
                     <p className="truncate text-sm font-medium text-stone-100">{b.book.title}</p>
                     <p className="text-xs text-stone-500">Due {dueDate(b.dateBorrowed, b.borrowPeriod)}</p>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     onClick={() => handleReturn(b.id)}
                     disabled={returningId === b.id}
-                    className="flex-shrink-0 rounded-lg bg-amber-50/10 px-3 py-1.5 text-xs font-medium text-stone-100 transition hover:bg-amber-50/20 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="h-auto flex-shrink-0 bg-amber-50/10 px-3 py-1.5 text-xs font-medium text-stone-100 hover:bg-amber-50/20"
                   >
                     {returningId === b.id ? 'Returning…' : 'Return'}
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
           </div>
-        </Modal>
-      )}
+        </DialogContent>
+      </Dialog>
     </>
   )
 }
