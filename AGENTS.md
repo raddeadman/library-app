@@ -67,3 +67,9 @@ cd frontend && npm run lint && npx tsc -b --noEmit && npm run build   # frontend
 - Don't commit `.env` (already gitignored) or weaken `JWT_SECRET`/`CORS_ORIGIN` defaults for convenience.
 - Don't hand-edit `prisma/migrations/*` or `docs/openapi.json` — regenerate via `prisma migrate dev` / the running server.
 - Keep the seed script (`prisma/seed.ts`) dev-only; it prints plaintext seed passwords to the console by design.
+
+## Workflow
+
+- No direct pushes to `main`. Branch per unit of work, open a PR, merge it — even on a side project, the habit is the point.
+- Commit per unit of work, not one giant dump. Format: `type: what changed` (e.g. `feat: borrowed module with lend/return`, `fix: available copies count`, `refactor: split AdminPage into tabs`). A reviewer should be able to read one commit at a time; history should be bisectable.
+- Prefer several small, reviewable commits over one that touches unrelated concerns — e.g. "add a dependency" and "use it in a component" are two commits, not one.
