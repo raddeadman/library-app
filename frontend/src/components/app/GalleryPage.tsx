@@ -7,13 +7,13 @@ import { BookDetailModal } from '@/components/app/BookDetailModal'
 import { ReturnBookButton } from '@/components/app/ReturnBookButton'
 import { books, coverUrl } from '@/data/books'
 import type { Book } from '@/data/books'
-import type { LoginResult } from '@/lib/api'
+import type { LoginResponseDto } from '@/lib/api/generated/models'
 import { useDebouncedValue } from '@/lib/useDebouncedValue'
 
 const MAX_DEFAULT_BOOKS = 12
 
 interface GalleryPageProps {
-  session: LoginResult
+  session: LoginResponseDto
   onLogout: () => void
 }
 

@@ -1,9 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getMyBorrows, returnBorrow } from '@/lib/api'
-import type { BorrowRecord } from '@/lib/api'
+import {
+  getBorrowedControllerFindMineQueryKey,
+  useBorrowedControllerFindMine,
+  useBorrowedControllerReturnBook,
+} from '@/lib/api/generated/borrowed/borrowed'
+import { ApiError } from '@/lib/custom-fetch'
 
 function dueDate(dateBorrowed: string, borrowPeriod: number): string {
   const due = new Date(dateBorrowed)
@@ -13,29 +18,24 @@ function dueDate(dateBorrowed: string, borrowPeriod: number): string {
 
 export function ReturnBookButton() {
   const [open, setOpen] = useState(false)
-  const [borrows, setBorrows] = useState<BorrowRecord[]>([])
-  const [loading, setLoading] = useState(false)
   const [returningId, setReturningId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const queryClient = useQueryClient()
 
-  useEffect(() => {
-    if (!open) return
-    setLoading(true)
-    setError(null)
-    getMyBorrows()
-      .then((all) => setBorrows(all.filter((b) => !b.returnedAt)))
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load your borrows'))
-      .finally(() => setLoading(false))
-  }, [open])
+  const { data: allBorrows = [], isLoading: loading } = useBorrowedControllerFindMine({
+    query: { enabled: open },
+  })
+  const borrows = allBorrows.filter((b) => !b.returnedAt)
+  const returnMutation = useBorrowedControllerReturnBook()
 
   async function handleReturn(borrowId: string) {
     setReturningId(borrowId)
     setError(null)
     try {
-      await returnBorrow(borrowId)
-      setBorrows((prev) => prev.filter((b) => b.id !== borrowId))
+      await returnMutation.mutateAsync({ id: borrowId })
+      queryClient.invalidateQueries({ queryKey: getBorrowedControllerFindMineQueryKey() })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not return this book')
+      setError(err instanceof ApiError ? err.message : 'Could not return this book')
     } finally {
       setReturningId(null)
     }

@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useQueryClient } from '@tanstack/react-query'
+import { Controller, useForm } from 'react-hook-form'
+import { z } from 'zod'
 import { Button } from '@/components/ui/button'
+import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
@@ -18,57 +22,73 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { changeUserRole, getAllUsers, updateUser } from '@/lib/api'
-import type { AdminUser } from '@/lib/api'
+import {
+  getUsersControllerFindAllQueryKey,
+  useUsersControllerChangeRole,
+  useUsersControllerFindAll,
+  useUsersControllerUpdate,
+} from '@/lib/api/generated/users/users'
+import type { UserDto } from '@/lib/api/generated/models'
+import { ApiError } from '@/lib/custom-fetch'
 
-const ROLES = ['ADMIN', 'LIBRARIAN', 'USER']
+const ROLES = ['ADMIN', 'LIBRARIAN', 'USER'] as const
+
+const editUserSchema = z.object({
+  name: z.string().min(1, 'Name is required'),
+  email: z.string().min(1, 'Email is required').email('Invalid email'),
+  phone: z.string().optional(),
+  role: z.enum(ROLES),
+})
+
+type EditUserFormValues = z.infer<typeof editUserSchema>
 
 export function UsersTab() {
-  const [users, setUsers] = useState<AdminUser[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const queryClient = useQueryClient()
+  const {
+    data: users = [],
+    isLoading: loading,
+    error: queryError,
+  } = useUsersControllerFindAll<UserDto[], unknown>()
+  const error = queryError instanceof ApiError ? queryError.message : queryError ? 'Failed to load users' : null
+
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [form, setForm] = useState({ name: '', email: '', phone: '', role: 'USER' })
-  const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
-  function loadUsers() {
-    setLoading(true)
-    setError(null)
-    getAllUsers()
-      .then(setUsers)
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load users'))
-      .finally(() => setLoading(false))
-  }
+  const updateMutation = useUsersControllerUpdate()
+  const changeRoleMutation = useUsersControllerChangeRole()
+  const saving = updateMutation.isPending || changeRoleMutation.isPending
 
-  useEffect(loadUsers, [])
+  const form = useForm<EditUserFormValues>({
+    resolver: zodResolver(editUserSchema),
+    defaultValues: { name: '', email: '', phone: '', role: 'USER' },
+  })
 
-  function startEdit(user: AdminUser) {
+  function startEdit(user: UserDto) {
     setEditingId(user.id)
     setSaveError(null)
-    setForm({
+    form.reset({
       name: user.name,
       email: user.email,
       phone: user.phone ?? '',
-      role: user.roles[0]?.role.name ?? 'USER',
+      role: (user.roles[0]?.role.name ?? 'USER') as EditUserFormValues['role'],
     })
   }
 
-  async function handleSave(user: AdminUser) {
-    setSaving(true)
+  async function onSave(user: UserDto, values: EditUserFormValues) {
     setSaveError(null)
     try {
-      await updateUser(user.id, { name: form.name, email: form.email, phone: form.phone })
+      await updateMutation.mutateAsync({
+        id: user.id,
+        data: { name: values.name, email: values.email, phone: values.phone },
+      })
       const currentRole = user.roles[0]?.role.name
-      if (form.role !== currentRole) {
-        await changeUserRole(user.id, form.role)
+      if (values.role !== currentRole) {
+        await changeRoleMutation.mutateAsync({ id: user.id, data: { role: values.role } })
       }
       setEditingId(null)
-      loadUsers()
+      queryClient.invalidateQueries({ queryKey: getUsersControllerFindAllQueryKey() })
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Could not save user')
-    } finally {
-      setSaving(false)
+      setSaveError(err instanceof ApiError ? err.message : 'Could not save user')
     }
   }
 
@@ -104,51 +124,51 @@ export function UsersTab() {
                   <TableCell colSpan={5}>
                     <div className="space-y-3 py-2">
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div>
-                          <Label className="mb-1 text-xs text-stone-400">Name</Label>
+                        <Field>
+                          <FieldLabel className="text-xs text-stone-400">Name</FieldLabel>
                           <Input
-                            required
-                            value={form.name}
-                            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                            {...form.register('name')}
                             className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
                           />
-                        </div>
-                        <div>
-                          <Label className="mb-1 text-xs text-stone-400">Email</Label>
+                          <FieldError errors={[form.formState.errors.name]} />
+                        </Field>
+                        <Field>
+                          <FieldLabel className="text-xs text-stone-400">Email</FieldLabel>
                           <Input
                             type="email"
-                            required
-                            value={form.email}
-                            onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                            {...form.register('email')}
                             className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
                           />
-                        </div>
-                        <div>
-                          <Label className="mb-1 text-xs text-stone-400">Phone</Label>
+                          <FieldError errors={[form.formState.errors.email]} />
+                        </Field>
+                        <Field>
+                          <FieldLabel className="text-xs text-stone-400">Phone</FieldLabel>
                           <Input
-                            value={form.phone}
-                            onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                            {...form.register('phone')}
                             className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
                           />
-                        </div>
-                        <div>
-                          <Label className="mb-1 text-xs text-stone-400">Role</Label>
-                          <Select
-                            value={form.role}
-                            onValueChange={(role) => setForm((f) => ({ ...f, role: role ?? f.role }))}
-                          >
-                            <SelectTrigger className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent className="border-amber-100/10 bg-[#1c130c] text-stone-100">
-                              {ROLES.map((r) => (
-                                <SelectItem key={r} value={r}>
-                                  {r}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
+                        </Field>
+                        <Field>
+                          <FieldLabel className="text-xs text-stone-400">Role</FieldLabel>
+                          <Controller
+                            control={form.control}
+                            name="role"
+                            render={({ field }) => (
+                              <Select value={field.value} onValueChange={(role) => field.onChange(role ?? field.value)}>
+                                <SelectTrigger className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent className="border-amber-100/10 bg-[#1c130c] text-stone-100">
+                                  {ROLES.map((r) => (
+                                    <SelectItem key={r} value={r}>
+                                      {r}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            )}
+                          />
+                        </Field>
                       </div>
 
                       {saveError && <p className="text-sm text-red-400">{saveError}</p>}
@@ -156,8 +176,8 @@ export function UsersTab() {
                       <div className="flex gap-2">
                         <Button
                           type="button"
-                          disabled={saving || !form.name || !form.email}
-                          onClick={() => handleSave(user)}
+                          disabled={saving}
+                          onClick={form.handleSubmit((values) => onSave(user, values))}
                           className="h-auto bg-red-800 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
                         >
                           {saving ? 'Saving…' : 'Save'}
