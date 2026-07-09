@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Patch, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiForbiddenResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiParam,
   ApiTags,
@@ -13,6 +14,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { ChangeRoleDto } from './dto/change-role.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { BorrowerDto, UserDto } from './dto/user.dto';
 import { UsersService } from './users.service';
 
 @ApiTags('users')
@@ -26,6 +28,7 @@ export class UsersController {
   @Roles(RoleName.ADMIN, RoleName.LIBRARIAN)
   @Get('borrowers')
   @ApiOperation({ summary: 'List users eligible to borrow books (admin/librarian only)' })
+  @ApiOkResponse({ type: BorrowerDto, isArray: true })
   @ApiForbiddenResponse({ description: 'Caller is not an admin or librarian' })
   findBorrowers() {
     return this.usersService.findBorrowers();
@@ -35,6 +38,7 @@ export class UsersController {
   @Roles(RoleName.ADMIN)
   @Get()
   @ApiOperation({ summary: 'List all users (admin only)' })
+  @ApiOkResponse({ type: UserDto, isArray: true })
   @ApiForbiddenResponse({ description: 'Caller is not an admin' })
   findAll() {
     return this.usersService.findAll();
@@ -45,6 +49,7 @@ export class UsersController {
   @Patch(':id')
   @ApiOperation({ summary: 'Update a user (admin only)' })
   @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOkResponse({ type: UserDto })
   @ApiForbiddenResponse({ description: 'Caller is not an admin' })
   update(@Param('id') id: string, @Body() dto: UpdateUserDto) {
     return this.usersService.update(id, dto);
@@ -55,6 +60,7 @@ export class UsersController {
   @Patch(':id/role')
   @ApiOperation({ summary: "Change a user's role (admin only)" })
   @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOkResponse({ type: UserDto })
   @ApiForbiddenResponse({ description: 'Caller is not an admin' })
   changeRole(@Param('id') id: string, @Body() dto: ChangeRoleDto) {
     return this.usersService.changeRole(id, dto.role);

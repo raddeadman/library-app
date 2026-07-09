@@ -57,7 +57,17 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BorrowerDto"
+                  }
+                }
+              }
+            }
           },
           "401": {
             "description": "Missing or invalid access token"
@@ -87,7 +97,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UserDto"
+                  }
                 }
               }
             }
@@ -140,7 +153,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/UserDto"
                 }
               }
             }
@@ -193,7 +206,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/UserDto"
                 }
               }
             }
@@ -236,7 +249,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BookDto"
+                  }
                 }
               }
             }
@@ -262,7 +278,14 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookDto"
+                }
+              }
+            }
           },
           "401": {
             "description": "Missing or invalid access token"
@@ -297,7 +320,14 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookAvailabilityDto"
+                }
+              }
+            }
           },
           "404": {
             "description": "No book with that ISBN"
@@ -325,7 +355,14 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookDto"
+                }
+              }
+            }
           },
           "404": {
             "description": "No book with that id"
@@ -361,7 +398,14 @@
         },
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookDto"
+                }
+              }
+            }
           },
           "401": {
             "description": "Missing or invalid access token"
@@ -431,7 +475,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BorrowedRecordDto"
+                  }
                 }
               }
             }
@@ -464,7 +511,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BorrowedRecordDto"
+                  }
                 }
               }
             }
@@ -504,7 +554,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/BorrowedRecordDto"
                 }
               }
             }
@@ -548,7 +598,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/BorrowedRecordDto"
                 }
               }
             }
@@ -654,6 +704,95 @@
           "user"
         ]
       },
+      "BorrowerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "RoleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "enum": [
+              "ADMIN",
+              "LIBRARIAN",
+              "USER"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "UserRoleDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/RoleDto"
+          }
+        },
+        "required": [
+          "role"
+        ]
+      },
+      "UserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserRoleDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "createdAt",
+          "updatedAt",
+          "roles"
+        ]
+      },
       "UpdateUserDto": {
         "type": "object",
         "properties": {
@@ -686,6 +825,80 @@
         },
         "required": [
           "role"
+        ]
+      },
+      "BookDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true
+          },
+          "copies": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "author",
+          "copies",
+          "createdAt"
+        ]
+      },
+      "BookAvailabilityDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "isbn": {
+            "type": "string",
+            "nullable": true
+          },
+          "copies": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "activeBorrows": {
+            "type": "number"
+          },
+          "availableCopies": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "author",
+          "copies",
+          "createdAt",
+          "activeBorrows",
+          "availableCopies"
         ]
       },
       "CreateBookDto": {
@@ -737,6 +950,49 @@
             "default": 1
           }
         }
+      },
+      "BorrowedRecordDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bookUuid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "dateBorrowed": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "borrowPeriod": {
+            "type": "number"
+          },
+          "returnedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "book": {
+            "$ref": "#/components/schemas/BookDto"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserDto"
+          }
+        },
+        "required": [
+          "id",
+          "bookUuid",
+          "userId",
+          "dateBorrowed",
+          "borrowPeriod",
+          "book"
+        ]
       },
       "LendBookDto": {
         "type": "object",
