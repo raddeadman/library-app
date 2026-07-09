@@ -76,27 +76,27 @@ export function BookDetailModal({ book, onClose, session }: BookDetailModalProps
         <img
           src={coverUrl(book.isbn)}
           alt={`Cover of ${book.title}`}
-          className="h-40 w-28 flex-shrink-0 rounded-lg bg-white/5 object-cover shadow-lg"
+          className="h-40 w-28 flex-shrink-0 rounded-lg bg-amber-50/5 object-cover shadow-lg"
         />
         <div className="min-w-0">
-          <h2 id="book-detail-title" className="text-lg font-semibold leading-snug text-white">
+          <h2 id="book-detail-title" className="font-display text-lg font-bold leading-snug text-amber-50">
             {book.title}
           </h2>
-          <p className="mt-1 text-sm text-slate-400">{book.author}</p>
+          <p className="mt-1 text-sm text-stone-400">{book.author}</p>
           <a
             href={`https://openlibrary.org/isbn/${book.isbn}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-3 inline-block text-xs font-medium text-indigo-300 underline decoration-indigo-400/50 underline-offset-2 transition hover:text-indigo-200"
+            className="mt-3 inline-block text-xs font-medium text-amber-300 underline decoration-amber-500/50 underline-offset-2 transition hover:text-amber-200"
           >
             View on Open Library ↗
           </a>
         </div>
       </div>
 
-      <div className="mt-5 rounded-2xl border border-white/10 bg-white/5 p-4">
-        {loadingStatus && <p className="text-sm text-slate-400">Checking availability…</p>}
-        {statusError && <p className="text-sm text-rose-400">{statusError}</p>}
+      <div className="mt-5 rounded-2xl border border-amber-100/10 bg-amber-50/5 p-4">
+        {loadingStatus && <p className="text-sm text-stone-400">Checking availability…</p>}
+        {statusError && <p className="text-sm text-red-400">{statusError}</p>}
         {status && !loadingStatus && (
           <p className="text-sm">
             {status.availableCopies > 0 ? (
@@ -111,19 +111,19 @@ export function BookDetailModal({ book, onClose, session }: BookDetailModalProps
           </p>
         )}
         {lendSuccess && <p className="mt-2 text-sm text-emerald-400">Lent successfully.</p>}
-        {lendError && <p className="mt-2 text-sm text-rose-400">{lendError}</p>}
+        {lendError && <p className="mt-2 text-sm text-red-400">{lendError}</p>}
       </div>
 
       {!canLend && status && status.availableCopies > 0 && (
-        <p className="mt-4 text-xs text-slate-500">Ask a librarian to check this out for you.</p>
+        <p className="mt-4 text-xs text-stone-500">Ask a librarian to check this out for you.</p>
       )}
 
       {canLend && status && status.availableCopies > 0 && (
         <form onSubmit={handleLend} className="mt-5 space-y-3">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Lend this book</p>
+          <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Lend this book</p>
 
           <div>
-            <label className="mb-1 block text-xs text-slate-400" htmlFor="borrower">
+            <label className="mb-1 block text-xs text-stone-400" htmlFor="borrower">
               Borrower
             </label>
             <select
@@ -131,7 +131,7 @@ export function BookDetailModal({ book, onClose, session }: BookDetailModalProps
               required
               value={selectedBorrowerId}
               onChange={(e) => setSelectedBorrowerId(e.target.value)}
-              className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-400/60"
+              className="w-full rounded-lg border border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-600/60"
             >
               <option value="" disabled>
                 {borrowers.length ? 'Select a user…' : 'No borrowers found'}
@@ -145,7 +145,7 @@ export function BookDetailModal({ book, onClose, session }: BookDetailModalProps
           </div>
 
           <div>
-            <label className="mb-1 block text-xs text-slate-400" htmlFor="period">
+            <label className="mb-1 block text-xs text-stone-400" htmlFor="period">
               Borrow period (days)
             </label>
             <input
@@ -155,14 +155,14 @@ export function BookDetailModal({ book, onClose, session }: BookDetailModalProps
               required
               value={borrowPeriod}
               onChange={(e) => setBorrowPeriod(Number(e.target.value))}
-              className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-400/60"
+              className="w-full rounded-lg border border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-600/60"
             />
           </div>
 
           <button
             type="submit"
             disabled={lending || !borrowers.length}
-            className="w-full rounded-lg bg-indigo-500 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-lg bg-red-800 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {lending ? 'Lending…' : 'Lend book'}
           </button>

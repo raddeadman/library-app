@@ -8,6 +8,8 @@ import type { Book } from '@/data/books'
 import type { LoginResult } from '@/lib/api'
 import { useDebouncedValue } from '@/lib/useDebouncedValue'
 
+const MAX_DEFAULT_BOOKS = 12
+
 interface GalleryPageProps {
   session: LoginResult
   onLogout: () => void
@@ -23,7 +25,7 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
 
   const filteredBooks = useMemo(() => {
     const q = debouncedSearchQuery.trim().toLowerCase()
-    if (!q) return books
+    if (!q) return books.slice(0, MAX_DEFAULT_BOOKS)
     return books.filter((b) => b.title.toLowerCase().includes(q))
   }, [debouncedSearchQuery])
 
@@ -31,6 +33,13 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
     () => filteredBooks.map((b) => ({ image: coverUrl(b.isbn), text: b.title, id: b.isbn })),
     [filteredBooks],
   )
+
+  // Fewer results -> tighter curve (smaller circle); more results -> flatter arc.
+  // Calibrated so MAX_DEFAULT_BOOKS lands close to the original fixed bend of 3.
+  const galleryBend = useMemo(() => {
+    const count = Math.max(galleryItems.length, 1)
+    return Math.min(6, Math.max(1.5, 9 / Math.sqrt(count)))
+  }, [galleryItems.length])
 
   const hasResults = filteredBooks.length > 0
 
@@ -40,65 +49,65 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
   }
 
   return (
-    <div className="relative flex min-h-full flex-col overflow-hidden bg-[#05060a]">
+    <div className="relative flex min-h-full flex-col overflow-y-auto bg-[#241a10]">
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(80%_60%_at_50%_-10%,rgba(129,90,255,0.22),transparent_60%),radial-gradient(60%_50%_at_100%_110%,rgba(56,189,248,0.14),transparent_60%)]"
+        className="tablet-texture pointer-events-none absolute inset-0"
       />
 
-      <div className="relative z-40 flex items-center justify-end gap-3 px-6 pt-6 text-xs text-slate-400">
+      <div className="relative z-40 flex items-center justify-end gap-3 px-6 pt-6 text-xs text-stone-300">
         {isStaff && (
           <Link
             to="/borrow-list"
-            className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+            className="rounded-full border border-amber-100/10 bg-amber-50/5 px-3 py-1.5 font-medium text-stone-200 transition hover:bg-amber-50/10 hover:text-white"
           >
-            Borrow list
+            Circulation desk
           </Link>
         )}
         {isAdmin && (
           <Link
             to="/admin"
-            className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+            className="rounded-full border border-amber-100/10 bg-amber-50/5 px-3 py-1.5 font-medium text-stone-200 transition hover:bg-amber-50/10 hover:text-white"
           >
-            Admin
+            Administration
           </Link>
         )}
         <span>
-          Signed in as <span className="text-slate-200">{session.user.name}</span>{' '}
-          <span className="text-slate-500">({session.user.roles.join(', ')})</span>
+          Signed in as <span className="text-white">{session.user.name}</span>{' '}
+          <span className="text-stone-400">({session.user.roles.join(', ')})</span>
         </span>
         <button
           type="button"
           onClick={onLogout}
-          className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+          className="rounded-full border border-amber-100/10 bg-amber-50/5 px-3 py-1.5 font-medium text-stone-300 transition hover:bg-amber-50/10 hover:text-white"
         >
           Log out
         </button>
       </div>
 
       <header className="relative z-10 px-6 pt-6 pb-6 text-center sm:pt-10">
-        <p className="text-xs font-medium uppercase tracking-[0.35em] text-indigo-300/70">
-          A shelf that spins
+        <p className="text-xs font-medium uppercase tracking-[0.35em] text-amber-300/70">
+          Ex Libris
         </p>
-        <h1 className="mt-4 bg-gradient-to-b from-white to-white/60 bg-clip-text text-4xl font-semibold tracking-tight text-transparent sm:text-6xl">
-          The Book Carousel
+        <h1 className="font-display mt-4 bg-gradient-to-b from-amber-100 to-amber-200/70 bg-clip-text text-4xl font-bold tracking-tight text-transparent sm:text-6xl">
+          Public Library
         </h1>
-        <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-slate-400 sm:text-base">
-          Drag, scroll, or use the arrow keys to spin through {books.length} classics.
-          Cover art is pulled live from the Open Library.
+        <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-stone-300 sm:text-base">
+          Drag, scroll, or turn the arrow keys through {books.length} classics from the stacks.
+          Cover art borrowed, with thanks, from the Open Library.
         </p>
       </header>
 
       <main className="relative z-10 flex flex-1 flex-col px-4 sm:px-6">
-        <div className="relative h-[52vh] min-h-[360px] w-full sm:h-[58vh]">
+        <div className="relative flex-1 min-h-[70vh] w-full">
           {hasResults ? (
             <CircularGallery
               key={galleryItems.map((i) => i.text).join('|')}
               items={galleryItems}
-              bend={3}
+              bend={galleryBend}
               borderRadius={0.06}
-              textColor="#f5f3ff"
-              font="600 28px Inter, sans-serif"
+              textColor="#ffffff"
+              font="600 28px Playfair Display, serif"
               scrollSpeed={2}
               scrollEase={0.05}
               onItemClick={handleItemClick}
@@ -106,8 +115,8 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
               <span className="text-2xl">🔍</span>
-              <p className="text-lg font-medium text-slate-200">No books found</p>
-              <p className="text-sm text-slate-500">
+              <p className="text-lg font-medium text-white">No books found</p>
+              <p className="text-sm text-stone-300">
                 Nothing matches &ldquo;{searchQuery}&rdquo; — try another title.
               </p>
             </div>
@@ -117,7 +126,7 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
         <div className="mx-auto mt-4 flex w-full max-w-md flex-col items-center gap-3 sm:mt-8">
           <div className="group relative w-full">
             <svg
-              className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-indigo-300"
+              className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-stone-500 transition-colors group-focus-within:text-amber-300"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -137,20 +146,20 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
               aria-label="Search books by title"
               autoComplete="off"
               spellCheck={false}
-              className="w-full rounded-2xl border border-white/10 bg-white/5 py-3.5 pl-12 pr-11 text-base text-slate-100 placeholder:text-slate-500 shadow-[0_8px_30px_rgba(0,0,0,0.35)] outline-none backdrop-blur-md transition focus:border-indigo-400/60 focus:bg-white/[0.07] focus:ring-4 focus:ring-indigo-500/20"
+              className="w-full rounded-2xl border border-amber-100/10 bg-amber-50/5 py-3.5 pl-12 pr-11 text-base text-stone-100 placeholder:text-stone-500 shadow-[0_8px_30px_rgba(0,0,0,0.35)] outline-none backdrop-blur-md transition focus:border-amber-600/60 focus:bg-amber-50/[0.07] focus:ring-4 focus:ring-amber-500/20"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Clear search"
-                className="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 transition hover:bg-white/10 hover:text-slate-100"
+                className="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-stone-400 transition hover:bg-amber-50/10 hover:text-stone-100"
               >
                 ✕
               </button>
             )}
           </div>
-          <p className="h-5 text-xs text-slate-500">
+          <p className="h-5 text-xs text-stone-400">
             {hasResults
               ? `Showing ${filteredBooks.length} of ${books.length} books`
               : ''}
@@ -158,13 +167,13 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
         </div>
       </main>
 
-      <footer className="relative z-10 mt-auto px-6 py-8 text-center text-xs text-slate-500">
+      <footer className="relative z-10 mt-auto px-6 py-8 text-center text-xs text-stone-500">
         Book covers courtesy of{' '}
         <a
           href="https://openlibrary.org"
           target="_blank"
           rel="noopener noreferrer"
-          className="font-medium text-slate-400 underline decoration-slate-600 underline-offset-4 transition hover:text-indigo-300 hover:decoration-indigo-400"
+          className="font-medium text-stone-400 underline decoration-stone-600 underline-offset-4 transition hover:text-amber-300 hover:decoration-amber-500"
         >
           Open Library
         </a>

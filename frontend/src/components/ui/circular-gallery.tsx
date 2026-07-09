@@ -148,14 +148,20 @@ function createTextTexture(
   const fontSize = getFontSize(font);
   const textHeight = Math.ceil(fontSize * 1.2);
 
-  canvas.width = textWidth + 20;
-  canvas.height = textHeight + 20;
+  const padding = 28;
+  canvas.width = textWidth + padding * 2;
+  canvas.height = textHeight + padding * 2;
 
   context.font = font;
   context.fillStyle = color;
   context.textBaseline = 'middle';
   context.textAlign = 'center';
   context.clearRect(0, 0, canvas.width, canvas.height);
+  // A dark drop shadow keeps the title readable over any cover art,
+  // regardless of how light or busy the underlying image is.
+  context.shadowColor = 'rgba(0, 0, 0, 0.9)';
+  context.shadowBlur = 6;
+  context.shadowOffsetY = 2;
   context.fillText(text, canvas.width / 2, canvas.height / 2);
 
   const texture = new Texture(gl, { generateMipmaps: false });
@@ -258,7 +264,6 @@ interface MediaProps {
 }
 
 class Media {
-  extra: number = 0;
   geometry: Plane;
   gl: GL;
   image: string;
@@ -279,11 +284,9 @@ class Media {
   scale!: number;
   padding!: number;
   width!: number;
-  widthTotal!: number;
-  x!: number;
-  depthStrength: number;
-  isBefore: boolean = false;
-  isAfter: boolean = false;
+  radius!: number;
+  angleStep!: number;
+  baseAngle!: number;
 
   constructor({
     geometry,
@@ -312,7 +315,6 @@ class Media {
     this.text = text;
     this.viewport = viewport;
     this.bend = bend;
-    this.depthStrength = Math.max(Math.abs(bend), 0.001) * 0.16;
     this.textColor = textColor;
     this.borderRadius = borderRadius;
     this.font = font;
@@ -327,8 +329,8 @@ class Media {
       generateMipmaps: true
     });
     this.program = new Program(this.gl, {
-      depthTest: false,
-      depthWrite: false,
+      depthTest: true,
+      depthWrite: true,
       vertex: `
         precision highp float;
         attribute vec3 position;
@@ -410,34 +412,24 @@ class Media {
     });
   }
 
-  update(scroll: { current: number; last: number }, direction: 'right' | 'left') {
-    this.plane.position.x = this.x - scroll.current - this.extra;
+  update(scroll: { current: number; last: number }) {
+    // scroll.current is an arc-length; dividing by the radius turns it into
+    // the angle the whole ring has rotated by, so every item advances by the
+    // same amount as the user scrolls.
+    const angleOffset = scroll.current / this.radius;
+    const theta = this.baseAngle - angleOffset;
+    const sin = Math.sin(theta);
+    const cos = Math.cos(theta);
 
-    const x = this.plane.position.x;
-    const H = this.viewport.width / 2;
-
-    // Items stay upright and facing the camera (no tilt); only center-facing
-    // items sit near the camera, everything else recedes into the screen,
-    // like books arranged edge-on around a slowly turning drum.
-    const normalized = Math.min(Math.abs(x) / H, 1);
-    const depth = normalized * normalized;
-    const maxDepth = H * this.depthStrength;
+    // Items sit on a circle of `radius` around the camera's line of sight:
+    // theta=0 is dead centre facing the camera (z=0), theta=±π is the far
+    // side of the ring (z=-2*radius). rotation.y turns each plane to face
+    // outward along its own radius, so the front book faces the user head-on
+    // while the back book has rotated a half-turn away from them.
+    this.plane.position.x = this.radius * sin;
     this.plane.position.y = 0;
-    this.plane.position.z = -depth * maxDepth;
-    this.plane.rotation.z = 0;
-
-    const planeOffset = this.plane.scale.x / 2;
-    const viewportOffset = this.viewport.width / 2;
-    this.isBefore = this.plane.position.x + planeOffset < -viewportOffset;
-    this.isAfter = this.plane.position.x - planeOffset > viewportOffset;
-    if (direction === 'right' && this.isBefore) {
-      this.extra -= this.widthTotal;
-      this.isBefore = this.isAfter = false;
-    }
-    if (direction === 'left' && this.isAfter) {
-      this.extra += this.widthTotal;
-      this.isBefore = this.isAfter = false;
-    }
+    this.plane.position.z = -(this.radius - this.radius * cos);
+    this.plane.rotation.y = theta;
   }
 
   onResize({ screen, viewport }: { screen?: ScreenSize; viewport?: Viewport } = {}) {
@@ -449,13 +441,19 @@ class Media {
       }
     }
     this.scale = this.screen.height / 1500;
-    this.plane.scale.y = (this.viewport.height * (900 * this.scale)) / this.screen.height;
-    this.plane.scale.x = (this.viewport.width * (700 * this.scale)) / this.screen.width;
+    this.plane.scale.y = (this.viewport.height * (1200 * this.scale)) / this.screen.height;
+    this.plane.scale.x = (this.viewport.width * (933 * this.scale)) / this.screen.width;
     this.plane.program.uniforms.uPlaneSizes.value = [this.plane.scale.x, this.plane.scale.y];
     this.padding = 2;
     this.width = this.plane.scale.x + this.padding;
-    this.widthTotal = this.width * this.length;
-    this.x = this.width * this.index;
+    // Radius so the ring's circumference roughly matches the items' combined
+    // width; `bend` scales it directly (bigger bend = tighter/smaller circle),
+    // matching the "smaller result count -> tighter circle" sizing already
+    // computed by the caller.
+    const circumferenceRadius = (this.width * this.length) / (2 * Math.PI);
+    this.radius = circumferenceRadius * (3 / Math.max(Math.abs(this.bend), 0.001));
+    this.angleStep = (2 * Math.PI) / this.length;
+    this.baseAngle = this.angleStep * this.index;
   }
 }
 
@@ -549,7 +547,7 @@ class App {
   }
 
   createCamera() {
-    this.camera = new Camera(this.gl);
+    this.camera = new Camera(this.gl, { far: 2000 });
     this.camera.fov = 45;
     this.camera.position.z = 20;
   }
@@ -623,7 +621,7 @@ class App {
       }
     ];
     const galleryItems = items && items.length ? items : defaultItems;
-    this.mediasImages = galleryItems.concat(galleryItems);
+    this.mediasImages = galleryItems;
     this.medias = this.mediasImages.map((data, index) => {
       return new Media({
         geometry: this.planeGeometry,
@@ -731,6 +729,10 @@ class App {
   }
 
   onWheel(e: Event) {
+    // Prevent the page from scrolling while the wheel is over the carousel
+    // itself; page scroll still works everywhere else since this listener
+    // is scoped to the container, not the window.
+    e.preventDefault();
     const wheelEvent = e as WheelEvent;
     const delta = wheelEvent.deltaY || (wheelEvent as any).wheelDelta || (wheelEvent as any).detail;
     this.scroll.target += (delta > 0 ? this.scrollSpeed : -this.scrollSpeed) * 0.2;
@@ -755,9 +757,10 @@ class App {
 
   onCheck() {
     if (!this.medias || !this.medias[0]) return;
-    const width = this.medias[0].width;
-    const itemIndex = Math.round(Math.abs(this.scroll.target) / width);
-    const item = width * itemIndex;
+    const { radius, angleStep } = this.medias[0];
+    const arcPerItem = radius * angleStep;
+    const itemIndex = Math.round(Math.abs(this.scroll.target) / arcPerItem);
+    const item = arcPerItem * itemIndex;
     this.scroll.target = this.scroll.target < 0 ? -item : item;
   }
 
@@ -781,9 +784,8 @@ class App {
 
   update() {
     this.scroll.current = lerp(this.scroll.current, this.scroll.target, this.scroll.ease);
-    const direction = this.scroll.current > this.scroll.last ? 'right' : 'left';
     if (this.medias) {
-      this.medias.forEach(media => media.update(this.scroll, direction));
+      this.medias.forEach(media => media.update(this.scroll));
     }
     this.renderer.render({ scene: this.scene, camera: this.camera });
     this.scroll.last = this.scroll.current;
@@ -799,8 +801,8 @@ class App {
     this.boundOnKeyDown = this.onKeyDown.bind(this);
 
     window.addEventListener('resize', this.boundOnResize);
-    window.addEventListener('mousewheel', this.boundOnWheel);
-    window.addEventListener('wheel', this.boundOnWheel);
+    this.container.addEventListener('mousewheel', this.boundOnWheel, { passive: false });
+    this.container.addEventListener('wheel', this.boundOnWheel, { passive: false });
     window.addEventListener('mousedown', this.boundOnTouchDown);
     window.addEventListener('mousemove', this.boundOnTouchMove);
     window.addEventListener('mouseup', this.boundOnTouchUp);
@@ -818,8 +820,8 @@ class App {
   destroy() {
     window.cancelAnimationFrame(this.raf);
     window.removeEventListener('resize', this.boundOnResize);
-    window.removeEventListener('mousewheel', this.boundOnWheel);
-    window.removeEventListener('wheel', this.boundOnWheel);
+    this.container.removeEventListener('mousewheel', this.boundOnWheel);
+    this.container.removeEventListener('wheel', this.boundOnWheel);
     window.removeEventListener('mousedown', this.boundOnTouchDown);
     window.removeEventListener('mousemove', this.boundOnTouchMove);
     window.removeEventListener('mouseup', this.boundOnTouchUp);

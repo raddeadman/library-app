@@ -22,25 +22,25 @@ export function AdminPage({ token }: AdminPageProps) {
   const [tab, setTab] = useState<'users' | 'books'>('users')
 
   return (
-    <div className="relative flex min-h-full flex-col overflow-hidden bg-[#05060a]">
+    <div className="relative flex min-h-full flex-col overflow-hidden bg-[#241a10]">
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(80%_60%_at_50%_-10%,rgba(129,90,255,0.22),transparent_60%),radial-gradient(60%_50%_at_100%_110%,rgba(56,189,248,0.14),transparent_60%)]"
+        className="tablet-texture pointer-events-none absolute inset-0"
       />
 
       <div className="relative z-10 mx-auto w-full max-w-3xl px-6 pt-10 pb-24 sm:pt-14">
         <Link
           to="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-400 transition hover:text-white"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-400 transition hover:text-white"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="m15 18-6-6 6-6" />
           </svg>
-          Back to carousel
+          Back to the reading room
         </Link>
 
-        <h1 className="mt-6 bg-gradient-to-b from-white to-white/60 bg-clip-text text-3xl font-semibold tracking-tight text-transparent sm:text-4xl">
-          Admin
+        <h1 className="font-display mt-6 bg-gradient-to-b from-amber-100 to-amber-200/70 bg-clip-text text-3xl font-bold tracking-tight text-transparent sm:text-4xl">
+          Administration
         </h1>
 
         <div className="mt-6 flex gap-2">
@@ -48,7 +48,7 @@ export function AdminPage({ token }: AdminPageProps) {
             type="button"
             onClick={() => setTab('users')}
             className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-              tab === 'users' ? 'bg-indigo-500 text-white' : 'bg-white/5 text-slate-400 hover:bg-white/10'
+              tab === 'users' ? 'bg-red-800 text-white' : 'bg-amber-50/5 text-stone-400 hover:bg-amber-50/10'
             }`}
           >
             Users
@@ -57,7 +57,7 @@ export function AdminPage({ token }: AdminPageProps) {
             type="button"
             onClick={() => setTab('books')}
             className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-              tab === 'books' ? 'bg-indigo-500 text-white' : 'bg-white/5 text-slate-400 hover:bg-white/10'
+              tab === 'books' ? 'bg-red-800 text-white' : 'bg-amber-50/5 text-stone-400 hover:bg-amber-50/10'
             }`}
           >
             Books
@@ -122,48 +122,48 @@ function UsersTab({ token }: { token: string }) {
 
   return (
     <div>
-      {loading && <p className="text-sm text-slate-400">Loading…</p>}
-      {error && <p className="text-sm text-rose-400">{error}</p>}
+      {loading && <p className="text-sm text-stone-400">Loading…</p>}
+      {error && <p className="text-sm text-red-400">{error}</p>}
 
       <ul className="space-y-3">
         {users.map((user) => (
-          <li key={user.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+          <li key={user.id} className="rounded-2xl border border-amber-100/10 bg-amber-50/5 p-4">
             {editingId === user.id ? (
               <form onSubmit={(e) => handleSave(e, user)} className="space-y-3">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-xs text-slate-400">Name</label>
+                    <label className="mb-1 block text-xs text-stone-400">Name</label>
                     <input
                       required
                       value={form.name}
                       onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-400/60"
+                      className="w-full rounded-lg border border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-600/60"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs text-slate-400">Email</label>
+                    <label className="mb-1 block text-xs text-stone-400">Email</label>
                     <input
                       type="email"
                       required
                       value={form.email}
                       onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-400/60"
+                      className="w-full rounded-lg border border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-600/60"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs text-slate-400">Phone</label>
+                    <label className="mb-1 block text-xs text-stone-400">Phone</label>
                     <input
                       value={form.phone}
                       onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-400/60"
+                      className="w-full rounded-lg border border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-600/60"
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs text-slate-400">Role</label>
+                    <label className="mb-1 block text-xs text-stone-400">Role</label>
                     <select
                       value={form.role}
                       onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
-                      className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-400/60"
+                      className="w-full rounded-lg border border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-600/60"
                     >
                       {ROLES.map((r) => (
                         <option key={r} value={r}>
@@ -174,20 +174,20 @@ function UsersTab({ token }: { token: string }) {
                   </div>
                 </div>
 
-                {saveError && <p className="text-sm text-rose-400">{saveError}</p>}
+                {saveError && <p className="text-sm text-red-400">{saveError}</p>}
 
                 <div className="flex gap-2">
                   <button
                     type="submit"
                     disabled={saving}
-                    className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-lg bg-red-800 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {saving ? 'Saving…' : 'Save'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setEditingId(null)}
-                    className="rounded-lg bg-white/10 px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/20"
+                    className="rounded-lg bg-amber-50/10 px-4 py-2 text-sm font-medium text-stone-200 transition hover:bg-amber-50/20"
                   >
                     Cancel
                   </button>
@@ -196,17 +196,17 @@ function UsersTab({ token }: { token: string }) {
             ) : (
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-slate-100">{user.name}</p>
-                  <p className="text-xs text-slate-500">{user.email}</p>
-                  {user.phone && <p className="text-xs text-slate-500">{user.phone}</p>}
-                  <span className="mt-1 inline-block rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-300">
+                  <p className="text-sm font-medium text-stone-100">{user.name}</p>
+                  <p className="text-xs text-stone-500">{user.email}</p>
+                  {user.phone && <p className="text-xs text-stone-500">{user.phone}</p>}
+                  <span className="mt-1 inline-block rounded-full bg-amber-50/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-stone-300">
                     {user.roles.map((r) => r.role.name).join(', ') || 'No role'}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => startEdit(user)}
-                  className="flex-shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-white/20"
+                  className="flex-shrink-0 rounded-lg bg-amber-50/10 px-3 py-1.5 text-xs font-medium text-stone-100 transition hover:bg-amber-50/20"
                 >
                   Edit
                 </button>
@@ -317,40 +317,40 @@ function BooksTab({ token }: { token: string }) {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search books by title or author…"
-          className="flex-1 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-indigo-400/60"
+          className="flex-1 rounded-xl border border-amber-100/10 bg-amber-50/5 px-4 py-2.5 text-sm text-stone-100 placeholder:text-stone-500 outline-none focus:border-amber-600/60"
         />
         <button
           type="button"
           onClick={() => setShowAddForm((v) => !v)}
-          className="flex-shrink-0 rounded-xl bg-indigo-500 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-400"
+          className="flex-shrink-0 rounded-xl bg-red-800 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-red-700"
         >
           {showAddForm ? 'Cancel' : 'Add book'}
         </button>
       </div>
 
       {showAddForm && (
-        <form onSubmit={handleAdd} className="mt-4 space-y-3 rounded-2xl border border-white/10 bg-white/5 p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-slate-500">New book</p>
+        <form onSubmit={handleAdd} className="mt-4 space-y-3 rounded-2xl border border-amber-100/10 bg-amber-50/5 p-4">
+          <p className="text-xs font-medium uppercase tracking-wide text-stone-500">New book</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <input
               required
               placeholder="Title"
               value={addForm.title}
               onChange={(e) => setAddForm((f) => ({ ...f, title: e.target.value }))}
-              className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-400/60"
+              className="rounded-lg border border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-600/60"
             />
             <input
               required
               placeholder="Author"
               value={addForm.author}
               onChange={(e) => setAddForm((f) => ({ ...f, author: e.target.value }))}
-              className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-400/60"
+              className="rounded-lg border border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-600/60"
             />
             <input
               placeholder="ISBN (optional)"
               value={addForm.isbn}
               onChange={(e) => setAddForm((f) => ({ ...f, isbn: e.target.value }))}
-              className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-400/60"
+              className="rounded-lg border border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-600/60"
             />
             <input
               type="number"
@@ -358,14 +358,14 @@ function BooksTab({ token }: { token: string }) {
               placeholder="Copies"
               value={addForm.copies}
               onChange={(e) => setAddForm((f) => ({ ...f, copies: e.target.value }))}
-              className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-400/60"
+              className="rounded-lg border border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-600/60"
             />
           </div>
-          {addError && <p className="text-sm text-rose-400">{addError}</p>}
+          {addError && <p className="text-sm text-red-400">{addError}</p>}
           <button
             type="submit"
             disabled={adding}
-            className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg bg-red-800 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {adding ? 'Adding…' : 'Add book'}
           </button>
@@ -373,15 +373,15 @@ function BooksTab({ token }: { token: string }) {
       )}
 
       <div className="mt-6">
-        {loading && <p className="text-sm text-slate-400">Loading…</p>}
-        {error && <p className="text-sm text-rose-400">{error}</p>}
+        {loading && <p className="text-sm text-stone-400">Loading…</p>}
+        {error && <p className="text-sm text-red-400">{error}</p>}
         {!loading && !error && books.length === 0 && (
-          <p className="text-sm text-slate-500">No books match your search.</p>
+          <p className="text-sm text-stone-500">No books match your search.</p>
         )}
 
         <ul className="max-h-[28rem] space-y-3 overflow-y-auto">
           {books.map((book) => (
-            <li key={book.id} className="rounded-2xl border border-white/10 bg-white/5 p-4">
+            <li key={book.id} className="rounded-2xl border border-amber-100/10 bg-amber-50/5 p-4">
               {editingId === book.id ? (
                 <form onSubmit={(e) => handleSave(e, book.id)} className="space-y-3">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -389,40 +389,40 @@ function BooksTab({ token }: { token: string }) {
                       required
                       value={editForm.title}
                       onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))}
-                      className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-400/60"
+                      className="rounded-lg border border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-600/60"
                     />
                     <input
                       required
                       value={editForm.author}
                       onChange={(e) => setEditForm((f) => ({ ...f, author: e.target.value }))}
-                      className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-400/60"
+                      className="rounded-lg border border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-600/60"
                     />
                     <input
                       value={editForm.isbn}
                       onChange={(e) => setEditForm((f) => ({ ...f, isbn: e.target.value }))}
-                      className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-400/60"
+                      className="rounded-lg border border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-600/60"
                     />
                     <input
                       type="number"
                       min={1}
                       value={editForm.copies}
                       onChange={(e) => setEditForm((f) => ({ ...f, copies: e.target.value }))}
-                      className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-400/60"
+                      className="rounded-lg border border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 outline-none focus:border-amber-600/60"
                     />
                   </div>
-                  {saveError && <p className="text-sm text-rose-400">{saveError}</p>}
+                  {saveError && <p className="text-sm text-red-400">{saveError}</p>}
                   <div className="flex gap-2">
                     <button
                       type="submit"
                       disabled={saving}
-                      className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-lg bg-red-800 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {saving ? 'Saving…' : 'Save'}
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditingId(null)}
-                      className="rounded-lg bg-white/10 px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/20"
+                      className="rounded-lg bg-amber-50/10 px-4 py-2 text-sm font-medium text-stone-200 transition hover:bg-amber-50/20"
                     >
                       Cancel
                     </button>
@@ -431,8 +431,8 @@ function BooksTab({ token }: { token: string }) {
               ) : (
                 <div className="flex items-center justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-100">{book.title}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="truncate text-sm font-medium text-stone-100">{book.title}</p>
+                    <p className="text-xs text-stone-500">
                       {book.author} · {book.copies} {book.copies === 1 ? 'copy' : 'copies'}
                       {book.isbn ? ` · ${book.isbn}` : ''}
                     </p>
@@ -440,7 +440,7 @@ function BooksTab({ token }: { token: string }) {
                   <button
                     type="button"
                     onClick={() => startEdit(book)}
-                    className="flex-shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-white/20"
+                    className="flex-shrink-0 rounded-lg bg-amber-50/10 px-3 py-1.5 text-xs font-medium text-stone-100 transition hover:bg-amber-50/20"
                   >
                     Edit
                   </button>

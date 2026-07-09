@@ -49,7 +49,7 @@ export function ReturnBookButton({ token }: ReturnBookButtonProps) {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Return a book"
-        className="fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-full bg-indigo-500 px-5 py-3.5 text-sm font-semibold text-white shadow-[0_10px_35px_rgba(99,102,241,0.45)] transition hover:bg-indigo-400 hover:shadow-[0_10px_40px_rgba(99,102,241,0.6)] active:scale-95"
+        className="fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-full bg-red-800 px-5 py-3.5 text-sm font-semibold text-white shadow-[0_10px_35px_rgba(122,32,32,0.5)] transition hover:bg-red-700 hover:shadow-[0_10px_40px_rgba(122,32,32,0.65)] active:scale-95"
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M9 14 4 9l5-5" />
@@ -60,33 +60,33 @@ export function ReturnBookButton({ token }: ReturnBookButtonProps) {
 
       {open && (
         <Modal onClose={() => setOpen(false)} labelledBy="return-book-title">
-          <h2 id="return-book-title" className="text-lg font-semibold text-white">
+          <h2 id="return-book-title" className="font-display text-lg font-bold text-amber-50">
             Return a book
           </h2>
 
           <div className="mt-4">
-            {loading && <p className="text-sm text-slate-400">Loading your borrows…</p>}
-            {error && <p className="text-sm text-rose-400">{error}</p>}
+            {loading && <p className="text-sm text-stone-400">Loading your borrows…</p>}
+            {error && <p className="text-sm text-red-400">{error}</p>}
 
             {!loading && borrows.length === 0 && (
-              <p className="mt-2 text-sm text-slate-500">You have no books out right now.</p>
+              <p className="mt-2 text-sm text-stone-500">You have no books out right now.</p>
             )}
 
             <ul className="mt-3 max-h-72 space-y-2 overflow-y-auto">
               {borrows.map((b) => (
                 <li
                   key={b.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-amber-100/10 bg-amber-50/5 px-3 py-2.5"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-100">{b.book.title}</p>
-                    <p className="text-xs text-slate-500">Due {dueDate(b.dateBorrowed, b.borrowPeriod)}</p>
+                    <p className="truncate text-sm font-medium text-stone-100">{b.book.title}</p>
+                    <p className="text-xs text-stone-500">Due {dueDate(b.dateBorrowed, b.borrowPeriod)}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleReturn(b.id)}
                     disabled={returningId === b.id}
-                    className="flex-shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-slate-100 transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex-shrink-0 rounded-lg bg-amber-50/10 px-3 py-1.5 text-xs font-medium text-stone-100 transition hover:bg-amber-50/20 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {returningId === b.id ? 'Returning…' : 'Return'}
                   </button>
