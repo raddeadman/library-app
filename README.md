@@ -12,13 +12,35 @@ NestJS + Prisma RBAC demo: JWT auth, roles (ADMIN / LIBRARIAN / USER), book lend
 
 ## Setup
 
+### Backend
+
 ```bash
 npm install
+cp .env.example .env
 # start a Postgres instance and point DATABASE_URL in .env at it
 npx prisma migrate dev
 npm run prisma:seed
 npm run start:dev
 ```
+
+Runs on `http://localhost:3211` (`PORT` in `.env`). Swagger docs at `/docs` (dev only).
+
+Env vars (`.env`, see `.env.example`): `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `PORT`, `CORS_ORIGIN` (must include the frontend's origin — defaults to `http://localhost:5173`), `NODE_ENV`.
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+cp .env.example .env
+npm run dev
+```
+
+Runs on `http://localhost:5173`. Env var (`frontend/.env`, see `frontend/.env.example`): `VITE_API_BASE_URL` — must point at the running backend (default `http://localhost:3211`).
+
+### Running both together
+
+Start the backend first, then the frontend, in two terminals — the frontend calls the backend at `VITE_API_BASE_URL` and the backend must allow the frontend's origin via `CORS_ORIGIN`. With both `.env` files left at their defaults (backend on `3211`, frontend on `5173`) this works out of the box.
 
 Seeded users (username / password):
 
@@ -28,10 +50,11 @@ Seeded users (username / password):
 
 ## API
 
-- `POST /auth/login` — `{ username, password }` → `{ accessToken, user }`
+- `POST /auth/login` — `{ username, password }` → sets an httpOnly `access_token` cookie, returns `{ user }`
+- `POST /auth/logout` — clears the cookie
 - `GET /users` — ADMIN only
 - `PATCH /users/:id/role` — ADMIN only, `{ role: "ADMIN"|"LIBRARIAN"|"USER" }`
-- `GET /books`, `GET /books/:id` — any authenticated user
+- `GET /books`, `GET /books/:id`, `GET /books/isbn/:isbn` — public
 - `POST /books`, `PATCH /books/:id`, `DELETE /books/:id` — ADMIN/LIBRARIAN
 - `POST /borrowed/lend` — ADMIN/LIBRARIAN, `{ bookId, userId, borrowPeriod }`
 - `GET /borrowed` — ADMIN/LIBRARIAN (all records)
