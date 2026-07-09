@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import CircularGallery from '@/components/ui/circular-gallery'
 import { BookDetailModal } from '@/components/app/BookDetailModal'
 import { ReturnBookButton } from '@/components/app/ReturnBookButton'
@@ -59,7 +61,11 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
         {isStaff && (
           <Link
             to="/borrow-list"
-            className="rounded-full border border-amber-100/10 bg-amber-50/5 px-3 py-1.5 font-medium text-stone-200 transition hover:bg-amber-50/10 hover:text-white"
+            className={buttonVariants({
+              variant: 'outline',
+              className:
+                'h-auto rounded-full border-amber-100/10 bg-amber-50/5 px-3 py-1.5 font-medium text-stone-200 hover:bg-amber-50/10 hover:text-white',
+            })}
           >
             Circulation desk
           </Link>
@@ -67,7 +73,11 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
         {isAdmin && (
           <Link
             to="/admin"
-            className="rounded-full border border-amber-100/10 bg-amber-50/5 px-3 py-1.5 font-medium text-stone-200 transition hover:bg-amber-50/10 hover:text-white"
+            className={buttonVariants({
+              variant: 'outline',
+              className:
+                'h-auto rounded-full border-amber-100/10 bg-amber-50/5 px-3 py-1.5 font-medium text-stone-200 hover:bg-amber-50/10 hover:text-white',
+            })}
           >
             Administration
           </Link>
@@ -76,13 +86,14 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
           Signed in as <span className="text-white">{session.user.name}</span>{' '}
           <span className="text-stone-400">({session.user.roles.join(', ')})</span>
         </span>
-        <button
+        <Button
           type="button"
+          variant="outline"
           onClick={onLogout}
-          className="rounded-full border border-amber-100/10 bg-amber-50/5 px-3 py-1.5 font-medium text-stone-300 transition hover:bg-amber-50/10 hover:text-white"
+          className="h-auto rounded-full border-amber-100/10 bg-amber-50/5 px-3 py-1.5 font-medium text-stone-300 hover:bg-amber-50/10 hover:text-white"
         >
           Log out
-        </button>
+        </Button>
       </div>
 
       <header className="relative z-10 flex-shrink-0 px-6 pt-2 pb-2 text-center">
@@ -134,7 +145,7 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
               <circle cx="11" cy="11" r="8" />
               <path d="m21 21-4.3-4.3" />
             </svg>
-            <input
+            <Input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -142,17 +153,19 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
               aria-label="Search books by title"
               autoComplete="off"
               spellCheck={false}
-              className="w-full rounded-2xl border border-amber-100/10 bg-amber-50/5 py-3.5 pl-12 pr-11 text-base text-stone-100 placeholder:text-stone-500 shadow-[0_8px_30px_rgba(0,0,0,0.35)] outline-none backdrop-blur-md transition focus:border-amber-600/60 focus:bg-amber-50/[0.07] focus:ring-4 focus:ring-amber-500/20"
+              className="h-auto w-full rounded-2xl border-amber-100/10 bg-amber-50/5 py-3.5 pl-12 pr-11 text-base text-stone-100 shadow-[0_8px_30px_rgba(0,0,0,0.35)] backdrop-blur-md focus-visible:border-amber-600/60 focus-visible:bg-amber-50/[0.07] focus-visible:ring-amber-500/20"
             />
             {searchQuery && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-sm"
                 onClick={() => setSearchQuery('')}
                 aria-label="Clear search"
-                className="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-stone-400 transition hover:bg-amber-50/10 hover:text-stone-100"
+                className="absolute right-3 top-1/2 h-6 w-6 -translate-y-1/2 rounded-full text-stone-400 hover:bg-amber-50/10 hover:text-stone-100"
               >
                 ✕
-              </button>
+              </Button>
             )}
           </div>
           <p className="h-5 text-xs text-stone-400">

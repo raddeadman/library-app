@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { login } from '@/lib/api'
 import type { LoginResult } from '@/lib/api'
 
@@ -49,43 +52,43 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
         >
           <div className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs text-stone-400" htmlFor="login-username">
+              <Label className="mb-1 text-xs text-stone-400" htmlFor="login-username">
                 Username
-              </label>
-              <input
+              </Label>
+              <Input
                 id="login-username"
                 required
                 autoFocus
                 autoComplete="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="w-full rounded-lg border border-amber-100/10 bg-amber-50/5 px-3 py-2.5 text-sm text-stone-100 outline-none focus:border-amber-600/60 focus:ring-4 focus:ring-amber-500/20"
+                className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2.5 text-sm text-stone-100 focus-visible:border-amber-600/60 focus-visible:ring-amber-500/20"
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-stone-400" htmlFor="login-password">
+              <Label className="mb-1 text-xs text-stone-400" htmlFor="login-password">
                 Password
-              </label>
-              <input
+              </Label>
+              <Input
                 id="login-password"
                 type="password"
                 required
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-lg border border-amber-100/10 bg-amber-50/5 px-3 py-2.5 text-sm text-stone-100 outline-none focus:border-amber-600/60 focus:ring-4 focus:ring-amber-500/20"
+                className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2.5 text-sm text-stone-100 focus-visible:border-amber-600/60 focus-visible:ring-amber-500/20"
               />
             </div>
 
             {error && <p className="text-sm text-red-400">{error}</p>}
 
-            <button
+            <Button
               type="submit"
               disabled={loading}
-              className="w-full rounded-lg bg-red-800 px-4 py-2.5 text-sm font-medium text-amber-50 transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-auto w-full bg-red-800 px-4 py-2.5 text-sm font-medium text-amber-50 hover:bg-red-700"
             >
               {loading ? 'Signing in…' : 'Sign in'}
-            </button>
+            </Button>
           </div>
         </form>
 

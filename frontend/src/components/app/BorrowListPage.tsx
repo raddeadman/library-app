@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
 import { getAllBorrows } from '@/lib/api'
 import type { BorrowRecord } from '@/lib/api'
 
@@ -55,7 +57,13 @@ export function BorrowListPage() {
         </div>
 
         <div className="mt-8">
-          {loading && <p className="text-sm text-stone-400">Loading…</p>}
+          {loading && (
+            <div className="space-y-3">
+              <Skeleton className="h-16 w-full bg-amber-50/5" />
+              <Skeleton className="h-16 w-full bg-amber-50/5" />
+              <Skeleton className="h-16 w-full bg-amber-50/5" />
+            </div>
+          )}
           {error && <p className="text-sm text-red-400">{error}</p>}
           {!loading && !error && borrows.length === 0 && (
             <p className="text-sm text-stone-500">No borrow records yet.</p>
@@ -74,13 +82,15 @@ export function BorrowListPage() {
                 <div className="flex flex-col gap-1 text-sm sm:items-end">
                   <span className="text-stone-200">{b.user?.name ?? 'Unknown borrower'}</span>
                   {b.user?.phone && <span className="text-stone-500">{b.user.phone}</span>}
-                  <span
-                    className={`inline-flex w-fit rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${
-                      b.returnedAt ? 'bg-stone-700/50 text-stone-400' : 'bg-emerald-500/15 text-emerald-400'
-                    }`}
+                  <Badge
+                    className={
+                      b.returnedAt
+                        ? 'bg-stone-700/50 text-stone-400'
+                        : 'bg-emerald-500/15 text-emerald-400'
+                    }
                   >
                     {b.returnedAt ? `Returned ${formatDate(b.returnedAt)}` : `Due ${dueDate(b.dateBorrowed, b.borrowPeriod)}`}
-                  </span>
+                  </Badge>
                 </div>
               </li>
             ))}
