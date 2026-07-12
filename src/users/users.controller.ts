@@ -1,12 +1,4 @@
-import {
-  BadRequestException,
-  Body,
-  Controller,
-  Get,
-  Param,
-  Patch,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, UseGuards } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -19,6 +11,7 @@ import {
 } from '@nestjs/swagger';
 import { RoleName } from '../drizzle/schema';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { AuthUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -26,13 +19,6 @@ import { ChangeRoleDto } from './dto/change-role.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { BorrowerDto, UserDto } from './dto/user.dto';
 import { UsersService } from './users.service';
-
-interface AuthUser {
-  id: string;
-  name: string;
-  email: string;
-  roles: RoleName[];
-}
 
 @ApiTags('users')
 @ApiBearerAuth('access-token')
@@ -87,9 +73,6 @@ export class UsersController {
     @Body() dto: ChangeRoleDto,
     @CurrentUser() currentUser: AuthUser,
   ) {
-    if (id === currentUser.id) {
-      throw new BadRequestException('You cannot change your own role');
-    }
-    return this.usersService.changeRole(id, dto.role);
+    return this.usersService.changeRole(id, dto.role, currentUser.id);
   }
 }
