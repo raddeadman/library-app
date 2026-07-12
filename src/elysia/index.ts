@@ -11,7 +11,28 @@ import { usersModule } from './users';
 const PORT = Number(process.env.ELYSIA_PORT ?? 3212);
 
 export const app = new Elysia({ normalize: false })
-  .use(swagger({ path: '/docs' }))
+  .use(
+    swagger({
+      path: '/docs',
+      documentation: {
+        info: {
+          title: 'Public Library API',
+          description:
+            'RBAC-protected API for browsing, lending, and returning books.',
+          version: '1.0',
+        },
+        components: {
+          securitySchemes: {
+            'access-token': {
+              type: 'http',
+              scheme: 'bearer',
+              bearerFormat: 'JWT',
+            },
+          },
+        },
+      },
+    }),
+  )
   .onError(({ code, error, set }) => {
     if (error instanceof HttpError) {
       set.status = error.statusCode;
@@ -42,11 +63,17 @@ export const app = new Elysia({ normalize: false })
     };
   })
   .decorate('db', db)
-  .get('/', () => ({ status: 'ok', runtime: 'bun+elysia' }))
-  .get('/health/db', async () => {
-    const rows = await db.select().from(roles);
-    return { connected: true, roles: rows.map((r) => r.name) };
+  .get('/', () => ({ status: 'ok', runtime: 'bun+elysia' }), {
+    detail: { hide: true },
   })
+  .get(
+    '/health/db',
+    async () => {
+      const rows = await db.select().from(roles);
+      return { connected: true, roles: rows.map((r) => r.name) };
+    },
+    { detail: { hide: true } },
+  )
   .use(authModule)
   .use(usersModule)
   .use(booksModule)

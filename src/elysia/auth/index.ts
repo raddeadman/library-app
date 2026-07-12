@@ -1,19 +1,25 @@
 import * as bcrypt from 'bcrypt';
 import { eq } from 'drizzle-orm';
-import { Elysia, t } from 'elysia';
+import { Elysia } from 'elysia';
 import ms from 'ms';
 import { credentials } from '../../drizzle/schema';
 import { db } from '../db';
 import { UnauthorizedError } from '../errors';
 import { ACCESS_TOKEN_COOKIE, currentUserPlugin } from './current-user';
 import { requireAuth } from './guard';
+import {
+  loginBodySchema,
+  loginResponseSchema,
+  meResponseSchema,
+  successResponseSchema,
+} from './schemas';
 
 function cookieMaxAgeSeconds() {
   const expiresIn = process.env.JWT_EXPIRES_IN ?? '1d';
   return Math.floor(ms(expiresIn as ms.StringValue) / 1000);
 }
 
-export const authModule = new Elysia({ prefix: '/auth' })
+export const authModule = new Elysia({ prefix: '/auth', tags: ['auth'] })
   .use(currentUserPlugin)
   .post(
     '/login',
@@ -55,18 +61,16 @@ export const authModule = new Elysia({ prefix: '/auth' })
         },
       };
     },
-    {
-      body: t.Object(
-        {
-          username: t.String(),
-          password: t.String({ minLength: 6 }),
-        },
-        { additionalProperties: false },
-      ),
-    },
+    { body: loginBodySchema, response: loginResponseSchema },
   )
-  .post('/logout', ({ cookie }) => {
-    cookie[ACCESS_TOKEN_COOKIE]?.remove();
-    return { success: true };
-  })
-  .get('/me', ({ authUser }) => requireAuth(authUser));
+  .post(
+    '/logout',
+    ({ cookie }) => {
+      cookie[ACCESS_TOKEN_COOKIE]?.remove();
+      return { success: true };
+    },
+    { response: successResponseSchema },
+  )
+  .get('/me', ({ authUser }) => requireAuth(authUser), {
+    response: meResponseSchema,
+  });
