@@ -15,3 +15,23 @@ export const updateBookBodySchema = t.Partial(createBookBodySchema);
 export const findAllQuerySchema = t.Object({
   search: t.Optional(t.String()),
 });
+
+export const bookSchema = t.Object({
+  id: t.String({ format: 'uuid' }),
+  title: t.String(),
+  author: t.String(),
+  isbn: t.Union([t.String(), t.Null()]),
+  copies: t.Integer(),
+  createdAt: t.String({ format: 'date-time' }),
+});
+
+export const bookAvailabilitySchema = t.Object({
+  id: t.String({ format: 'uuid' }),
+  title: t.String(),
+  author: t.String(),
+  isbn: t.Union([t.String(), t.Null()]),
+  copies: t.Integer(),
+  createdAt: t.String({ format: 'date-time' }),
+  activeBorrows: t.Integer(),
+  availableCopies: t.Integer(),
+});

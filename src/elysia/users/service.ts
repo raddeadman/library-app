@@ -3,13 +3,40 @@ import { RoleName, roles, userRoles, users } from '../../drizzle/schema';
 import { db } from '../db';
 import { BadRequestError, ResourceNotFoundError } from '../errors';
 
-export async function findUserOrThrow(id: string) {
+interface UserRow {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  roles: {
+    id: string;
+    userId: string;
+    roleId: string;
+    role: { id: string; name: RoleName };
+  }[];
+}
+
+function toUserDto(user: UserRow) {
+  return {
+    ...user,
+    createdAt: user.createdAt.toISOString(),
+    updatedAt: user.updatedAt.toISOString(),
+  };
+}
+
+async function findRawUserOrThrow(id: string) {
   const user = await db.query.users.findFirst({
     where: eq(users.id, id),
     with: { roles: { with: { role: true } } },
   });
   if (!user) throw new ResourceNotFoundError(`User ${id} not found`);
   return user;
+}
+
+export async function findUserOrThrow(id: string) {
+  return toUserDto(await findRawUserOrThrow(id));
 }
 
 export function findBorrowers() {
@@ -22,18 +49,19 @@ export function findBorrowers() {
     .orderBy(asc(users.name));
 }
 
-export function findAllUsers() {
-  return db.query.users.findMany({
+export async function findAllUsers() {
+  const rows = await db.query.users.findMany({
     with: { roles: { with: { role: true } } },
     orderBy: [asc(users.createdAt)],
   });
+  return rows.map(toUserDto);
 }
 
 export async function updateUser(
   id: string,
   dto: { name?: string; email?: string; phone?: string },
 ) {
-  await findUserOrThrow(id);
+  await findRawUserOrThrow(id);
   await db.update(users).set(dto).where(eq(users.id, id));
   return findUserOrThrow(id);
 }
@@ -47,7 +75,7 @@ export async function changeUserRole(
     throw new BadRequestError('You cannot change your own role');
   }
 
-  await findUserOrThrow(userId);
+  await findRawUserOrThrow(userId);
 
   const roleRecord = await db.query.roles.findFirst({
     where: eq(roles.name, role),
