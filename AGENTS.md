@@ -91,14 +91,13 @@ cd frontend && npm run lint && npx tsc -b --noEmit && npm run build   # frontend
 - **#13** merged: fixed a real bug found while testing #12 — admins could change their own role via `PATCH /users/:id/role` with no guard, self-demoting and locking themselves out (roles are re-checked from the DB on every request, not cached in the JWT). Not a DB/migration bug. Fixed in the service layer per review.
 - **#14**/#16 in progress: NestJS → Elysia migration, see below.
 
-## Planned: NestJS → Elysia migration
+## In progress: NestJS → Elysia migration
 
-Not started — this is a scoped plan to pick up later, written down so the next session (or agent) doesn't have to re-derive it.
+Branch: `docs/elysia-migration-plan`. Started — step 1 of the ordering below is done, step 2 (auth port) not started.
 
-**Open decision, resolve first:** runtime target. Elysia's native home is Bun, not Node.
-- Full switch to Bun: fastest Elysia, but changes CI/Dockerfile/deploy, and Jest under Bun is flaky — `bun:test` is the likely replacement.
-- Elysia on Node: works, less mature, keeps existing Jest/CI/deploy as-is.
-Pick before writing any code — it determines the Dockerfile, CI config, and test runner for the rest of the migration.
+**Runtime decision: Bun (resolved).** Full switch, not Elysia-on-Node. Bun installed at `~/.bun/bin/bun` (not on `$PATH` by default in a fresh shell — `export PATH="$HOME/.bun/bin:$PATH"` or `source ~/.bashrc`). Elysia deps (`elysia`, `@elysiajs/swagger`) were added with `bun add`, which migrated to a `bun.lock` alongside the existing `package-lock.json` — both lockfiles coexist deliberately until step 5, when the Nest side (and `package-lock.json`) gets retired.
+
+**Step 1 done:** `src/elysia/` — `db.ts` (plain `drizzle(pool, { schema })` singleton, no DI, reuses `src/drizzle/schema.ts` untouched) and `index.ts` (Elysia app, port `3212` via `ELYSIA_PORT`, `@elysiajs/swagger` at `/docs`, a `/health/db` route). Run with `npm run elysia:dev` (needs Bun on `$PATH`). Verified live: boots under Bun, `/health/db` round-trips a real query against the same dev Postgres the Nest app uses, and the Nest app (port `3211`) still boots and serves fine with both running side by side — confirms the DB layer is genuinely shareable between the two stacks during the transition.
 
 **Concept mapping** (what replaces what):
 
@@ -115,13 +114,13 @@ Pick before writing any code — it determines the Dockerfile, CI config, and te
 Biggest cost isn't routes — it's re-deriving guard composition and matching the error-response shape byte-for-byte, since Orval codegen and the frontend both depend on it.
 
 **Ordering:**
-1. Parallel Elysia skeleton, new entrypoint, reuses `src/drizzle/schema.ts` (or `src/prisma/`, whichever ORM PR has landed) untouched.
-2. Port `auth` module first as the proof slice — login/logout, JWT cookie, one guard equivalent. Validates the hard part (cookie output + error shape parity) before scaling to the rest.
+1. ~~Parallel Elysia skeleton, new entrypoint, reuses `src/drizzle/schema.ts` untouched.~~ Done — see above.
+2. **Next up.** Port `auth` module as the proof slice — login/logout, JWT cookie, one guard equivalent. Validates the hard part (cookie output + error shape parity) before scaling to the rest.
 3. `users` → `books` → `borrowed`, in that dependency order (`borrowed` needs both `books` and `users`).
 4. Regenerate `docs/openapi.json` from Elysia's swagger plugin, regenerate the frontend's Orval client, diff against the current spec — frontend should need zero/minimal changes if shapes match.
-5. Swap `start:dev`/`start:prod` scripts over, retire the Nest dependencies, update this file.
+5. Swap `start:dev`/`start:prod` scripts over, retire the Nest dependencies (and `package-lock.json`), update this file.
 
 **Riskiest unknowns to de-risk early (in the auth proof slice, step 2):**
 - Error response shape parity — wrong shape breaks the frontend silently (no type error, just runtime `ApiError` misparse).
 - TypeBox equivalent of `forbidNonWhitelisted` (reject unknown body fields).
-- Test runner story if the runtime decision lands on Bun.
+- Test runner: decision landed on Bun, so this needs `bun:test` — Jest under Bun is flaky. Not yet resolved; the existing Jest suite has zero coverage today (one placeholder test), so there's little to actually port.
