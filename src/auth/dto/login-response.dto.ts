@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { RoleName } from '@prisma/client';
+import { RoleName } from '../../drizzle/schema';
 
 class AuthenticatedUserDto {
   @ApiProperty({ format: 'uuid' })
@@ -17,7 +17,8 @@ class AuthenticatedUserDto {
 
 export class LoginResponseDto {
   @ApiProperty({
-    description: 'Authenticated user. The JWT is set as an httpOnly "access_token" cookie.',
+    description:
+      'Authenticated user. The JWT is set as an httpOnly "access_token" cookie.',
     type: AuthenticatedUserDto,
   })
   user: AuthenticatedUserDto;

@@ -1,4 +1,14 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
@@ -11,7 +21,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { RoleName } from '@prisma/client';
+import { RoleName } from '../drizzle/schema';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -26,8 +36,14 @@ export class BooksController {
   constructor(private booksService: BooksService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List books, optionally filtered by title/author search' })
-  @ApiQuery({ name: 'search', required: false, description: 'Case-insensitive title/author filter' })
+  @ApiOperation({
+    summary: 'List books, optionally filtered by title/author search',
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Case-insensitive title/author filter',
+  })
   @ApiOkResponse({ type: BookDto, isArray: true })
   findAll(@Query('search') search?: string) {
     return this.booksService.findAll(search);
@@ -55,7 +71,9 @@ export class BooksController {
   @Roles(RoleName.ADMIN, RoleName.LIBRARIAN)
   @ApiBearerAuth('access-token')
   @Post()
-  @ApiOperation({ summary: 'Add a new book to the catalog (admin/librarian only)' })
+  @ApiOperation({
+    summary: 'Add a new book to the catalog (admin/librarian only)',
+  })
   @ApiCreatedResponse({ type: BookDto })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid access token' })
   @ApiForbiddenResponse({ description: 'Caller is not an admin or librarian' })
@@ -81,7 +99,9 @@ export class BooksController {
   @Roles(RoleName.ADMIN, RoleName.LIBRARIAN)
   @ApiBearerAuth('access-token')
   @Delete(':id')
-  @ApiOperation({ summary: 'Remove a book from the catalog (admin/librarian only)' })
+  @ApiOperation({
+    summary: 'Remove a book from the catalog (admin/librarian only)',
+  })
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid access token' })
   @ApiForbiddenResponse({ description: 'Caller is not an admin or librarian' })

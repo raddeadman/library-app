@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { RoleName } from '@prisma/client';
+import { RoleName } from '../../drizzle/schema';
 
 export class RoleDto {
   @ApiProperty({ format: 'uuid' })

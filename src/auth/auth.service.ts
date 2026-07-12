@@ -1,16 +1,18 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { eq } from 'drizzle-orm';
 import type { CookieOptions } from 'express';
 import ms from 'ms';
-import { PrismaService } from '../prisma/prisma.service';
+import { DrizzleService } from '../drizzle/drizzle.service';
+import { credentials } from '../drizzle/schema';
 
 export const ACCESS_TOKEN_COOKIE = 'access_token';
 
 @Injectable()
 export class AuthService {
   constructor(
-    private prisma: PrismaService,
+    private drizzle: DrizzleService,
     private jwtService: JwtService,
   ) {}
 
@@ -25,16 +27,19 @@ export class AuthService {
   }
 
   async login(username: string, password: string) {
-    const credential = await this.prisma.credential.findUnique({
-      where: { username },
-      include: { user: { include: { roles: { include: { role: true } } } } },
+    const credential = await this.drizzle.db.query.credentials.findFirst({
+      where: eq(credentials.username, username),
+      with: { user: { with: { roles: { with: { role: true } } } } },
     });
 
     if (!credential) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const passwordMatches = await bcrypt.compare(password, credential.passwordHash);
+    const passwordMatches = await bcrypt.compare(
+      password,
+      credential.passwordHash,
+    );
     if (!passwordMatches) {
       throw new UnauthorizedException('Invalid credentials');
     }
