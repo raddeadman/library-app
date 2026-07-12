@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsEnum } from 'class-validator';
-import { RoleName } from '@prisma/client';
+import { RoleName } from '../../drizzle/schema';
 
 export class ChangeRoleDto {
   @ApiProperty({ enum: RoleName })

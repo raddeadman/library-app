@@ -31,9 +31,14 @@ async function bootstrap() {
   if (!isProd) {
     const config = new DocumentBuilder()
       .setTitle('Public Library API')
-      .setDescription('RBAC-protected API for browsing, lending, and returning books.')
+      .setDescription(
+        'RBAC-protected API for browsing, lending, and returning books.',
+      )
       .setVersion('1.0')
-      .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }, 'access-token')
+      .addBearerAuth(
+        { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+        'access-token',
+      )
       .build();
     const document = SwaggerModule.createDocument(app, config);
     SwaggerModule.setup('docs', app, document);
@@ -41,7 +46,10 @@ async function bootstrap() {
     try {
       const docsDir = join(process.cwd(), 'docs');
       mkdirSync(docsDir, { recursive: true });
-      writeFileSync(join(docsDir, 'openapi.json'), JSON.stringify(document, null, 2));
+      writeFileSync(
+        join(docsDir, 'openapi.json'),
+        JSON.stringify(document, null, 2),
+      );
     } catch {
       // Best-effort: skip if the filesystem is read-only (e.g. some prod hosts).
     }

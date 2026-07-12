@@ -8,7 +8,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { RoleName } from '@prisma/client';
+import { RoleName } from '../drizzle/schema';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -27,7 +27,9 @@ export class UsersController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(RoleName.ADMIN, RoleName.LIBRARIAN)
   @Get('borrowers')
-  @ApiOperation({ summary: 'List users eligible to borrow books (admin/librarian only)' })
+  @ApiOperation({
+    summary: 'List users eligible to borrow books (admin/librarian only)',
+  })
   @ApiOkResponse({ type: BorrowerDto, isArray: true })
   @ApiForbiddenResponse({ description: 'Caller is not an admin or librarian' })
   findBorrowers() {

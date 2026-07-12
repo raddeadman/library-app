@@ -4,7 +4,7 @@ Source of truth for working in this repo. `CLAUDE.md` just points here (`@AGENTS
 
 ## What this is
 
-NestJS + Prisma RBAC demo (backend) with a React + Vite frontend. JWT auth (httpOnly cookie), roles `ADMIN` / `LIBRARIAN` / `USER`, book lending workflow.
+NestJS + Drizzle RBAC demo (backend) with a React + Vite frontend. JWT auth (httpOnly cookie), roles `ADMIN` / `LIBRARIAN` / `USER`, book lending workflow.
 
 ## Layout
 
@@ -15,10 +15,10 @@ src/                  NestJS backend
   users/                admin user management + role changes
   books/                book catalog CRUD
   borrowed/             lending + returns
-  prisma/               PrismaService/PrismaModule
-prisma/
-  schema.prisma         DB schema
-  migrations/            generated migrations — don't hand-edit
+  drizzle/              DrizzleService/DrizzleModule + schema.ts (tables, enums, relations)
+drizzle.config.ts      drizzle-kit config, reads schema.ts + DATABASE_URL
+drizzle/
+  migrations/            generated SQL migrations — don't hand-edit
   seed.ts                dev seed data (users + book catalog)
 frontend/              React + Vite + Tailwind SPA
   src/components/app/    page-level components
@@ -35,10 +35,12 @@ Backend (needs Postgres reachable at `DATABASE_URL` in `.env`, see `.env.example
 ```bash
 docker compose up -d     # Postgres on localhost:5435
 npm install
-npx prisma migrate dev
-npm run prisma:seed
+npm run db:migrate       # applies committed migrations from drizzle/migrations/
+npm run db:seed
 npm run start:dev        # http://localhost:3211, Swagger at /docs (dev only)
 ```
+
+Changed `src/drizzle/schema.ts`? Run `npm run db:generate` to author a new migration, then `npm run db:migrate` to apply it, and commit both the schema change and the generated SQL under `drizzle/migrations/`.
 
 Frontend:
 
@@ -62,7 +64,7 @@ cd frontend && npm run lint && npx tsc -b --noEmit && npm run build   # frontend
 - Backend: standard Nest module shape (`*.module.ts` / `*.controller.ts` / `*.service.ts` / `dto/`). All input DTOs use `class-validator` decorators; `ValidationPipe` is global with `whitelist` + `forbidNonWhitelisted`.
 - Auth: `/auth/login` sets an httpOnly `access_token` cookie (see `AuthService.cookieOptions`); `/auth/logout` clears it. `JwtStrategy` accepts the cookie or a `Bearer` header (header kept for Swagger/API-client use, not used by the frontend).
 - Authorization: stack `@UseGuards(JwtAuthGuard, RolesGuard)` + `@Roles(...)` on any endpoint that isn't meant to be public. `RolesGuard` defaults to deny when roles are required but the user has none.
-- Prisma only — no raw SQL. Ownership checks (e.g. `borrowed.service.ts#returnBook`) are enforced in the service layer, not just the guard.
+- Drizzle only — no raw SQL (the `sql` template helper for typed aggregates like `count(*)` is fine, raw `pool.query()` calls are not). Ownership checks (e.g. `borrowed.service.ts#returnBook`) are enforced in the service layer, not just the guard.
 - Frontend calls the backend only through the Orval-generated TanStack Query hooks in `src/lib/api/generated/` — no hand-written fetch calls, no manual `useState`/`useEffect` for server data. Regenerate with `npx orval` (from `frontend/`) whenever a backend DTO or route changes; new endpoints need an explicit `@ApiOkResponse`/`@ApiCreatedResponse` on the controller or they generate as `void`.
 - All frontend↔backend requests go through `src/lib/custom-fetch.ts`, which sends `credentials: 'include'` and never handles tokens directly (cookie-based session). A `401` triggers a global `auth:unauthorized` window event that logs the user out client-side.
 - Forms use `react-hook-form` + `zod` + shadcn's `Field`/`FieldError` — no per-field `useState`.
@@ -71,9 +73,9 @@ cd frontend && npm run lint && npx tsc -b --noEmit && npm run build   # frontend
 ## Rules
 
 - Don't commit `.env` (already gitignored) or weaken `JWT_SECRET`/`CORS_ORIGIN` defaults for convenience.
-- Don't hand-edit `prisma/migrations/*` or `docs/openapi.json` — regenerate via `prisma migrate dev` / the running server.
+- Don't hand-edit `drizzle/migrations/*` or `docs/openapi.json` — regenerate via `npm run db:generate` / the running server.
 - Don't hand-edit `frontend/src/lib/api/generated/*` — regenerate via `npx orval` after the backend's OpenAPI spec changes.
-- Keep the seed script (`prisma/seed.ts`) dev-only; it prints plaintext seed passwords to the console by design.
+- Keep the seed script (`drizzle/seed.ts`) dev-only; it prints plaintext seed passwords to the console by design.
 
 ## Workflow
 

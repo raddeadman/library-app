@@ -1,14 +1,17 @@
-import { PrismaClient, RoleName } from '@prisma/client';
+import 'dotenv/config';
 import * as bcrypt from 'bcrypt';
+import { eq } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
+import { books, credentials, RoleName, roles, userRoles, users } from '../src/drizzle/schema';
 
-const prisma = new PrismaClient();
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const db = drizzle(pool, { schema: { books, credentials, roles, userRoles, users } });
 
 async function upsertRole(name: RoleName) {
-  return prisma.role.upsert({
-    where: { name },
-    update: {},
-    create: { name },
-  });
+  await db.insert(roles).values({ name }).onConflictDoNothing({ target: roles.name });
+  const [role] = await db.select().from(roles).where(eq(roles.name, name));
+  return role;
 }
 
 async function upsertUser(
@@ -19,24 +22,22 @@ async function upsertUser(
   password: string,
   role: { id: string },
 ) {
-  const user = await prisma.user.upsert({
-    where: { email },
-    update: { phone },
-    create: { name, email, phone },
-  });
+  const [user] = await db
+    .insert(users)
+    .values({ name, email, phone })
+    .onConflictDoUpdate({ target: users.email, set: { phone } })
+    .returning();
 
   const passwordHash = await bcrypt.hash(password, 10);
-  await prisma.credential.upsert({
-    where: { userId: user.id },
-    update: { username, passwordHash },
-    create: { userId: user.id, username, passwordHash },
-  });
+  await db
+    .insert(credentials)
+    .values({ userId: user.id, username, passwordHash })
+    .onConflictDoUpdate({ target: credentials.userId, set: { username, passwordHash } });
 
-  await prisma.userRole.upsert({
-    where: { userId_roleId: { userId: user.id, roleId: role.id } },
-    update: {},
-    create: { userId: user.id, roleId: role.id },
-  });
+  await db
+    .insert(userRoles)
+    .values({ userId: user.id, roleId: role.id })
+    .onConflictDoNothing({ target: [userRoles.userId, userRoles.roleId] });
 
   return user;
 }
@@ -170,11 +171,10 @@ async function main() {
   await upsertUser('Uma User', 'user@example.com', '+1 (555) 010-1003', 'user', 'user123', userRole);
 
   for (const book of CATALOG) {
-    await prisma.book.upsert({
-      where: { isbn: book.isbn },
-      update: { title: book.title, author: book.author },
-      create: { ...book, copies: 2 },
-    });
+    await db
+      .insert(books)
+      .values({ ...book, copies: 2 })
+      .onConflictDoUpdate({ target: books.isbn, set: { title: book.title, author: book.author } });
   }
 
   console.log('Seed complete:');
@@ -190,5 +190,5 @@ main()
     process.exit(1);
   })
   .finally(async () => {
-    await prisma.$disconnect();
+    await pool.end();
   });

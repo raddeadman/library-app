@@ -1,9 +1,11 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
+import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { PrismaService } from '../../prisma/prisma.service';
+import { DrizzleService } from '../../drizzle/drizzle.service';
+import { users } from '../../drizzle/schema';
 import { ACCESS_TOKEN_COOKIE } from '../auth.service';
 
 export interface JwtPayload {
@@ -19,7 +21,7 @@ function cookieExtractor(req: Request): string | null {
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
     config: ConfigService,
-    private prisma: PrismaService,
+    private drizzle: DrizzleService,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
@@ -32,9 +34,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtPayload) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
-      include: { roles: { include: { role: true } } },
+    const user = await this.drizzle.db.query.users.findFirst({
+      where: eq(users.id, payload.sub),
+      with: { roles: { with: { role: true } } },
     });
 
     if (!user) {

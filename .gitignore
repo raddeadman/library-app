@@ -5,7 +5,5 @@ coverage
 # Keep environment variables out of version control
 .env
 
-/generated/prisma
-
 *.log
 .DS_Store

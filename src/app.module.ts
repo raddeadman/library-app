@@ -7,7 +7,7 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { BooksModule } from './books/books.module';
 import { BorrowedModule } from './borrowed/borrowed.module';
-import { PrismaModule } from './prisma/prisma.module';
+import { DrizzleModule } from './drizzle/drizzle.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -16,7 +16,7 @@ import { UsersModule } from './users/users.module';
     ThrottlerModule.forRoot({
       throttlers: [{ ttl: 60_000, limit: 60 }],
     }),
-    PrismaModule,
+    DrizzleModule,
     AuthModule,
     UsersModule,
     BooksModule,
