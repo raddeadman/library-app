@@ -1,18 +1,50 @@
 import { swagger } from '@elysiajs/swagger';
 import { Elysia } from 'elysia';
+import { authModule } from './auth';
 import { db } from './db';
 import { roles } from '../drizzle/schema';
+import { HttpError } from './errors';
 
 const PORT = Number(process.env.ELYSIA_PORT ?? 3212);
 
-export const app = new Elysia()
+export const app = new Elysia({ normalize: false })
   .use(swagger({ path: '/docs' }))
+  .onError(({ code, error, set }) => {
+    if (error instanceof HttpError) {
+      set.status = error.statusCode;
+      return {
+        statusCode: error.statusCode,
+        message: error.message,
+        error: error.error,
+      };
+    }
+    if (code === 'VALIDATION') {
+      set.status = 400;
+      const messages = error.all.map((e) => e.summary);
+      return {
+        statusCode: 400,
+        message: messages.length ? messages : error.message,
+        error: 'Bad Request',
+      };
+    }
+    if (code === 'NOT_FOUND') {
+      set.status = 404;
+      return { statusCode: 404, message: 'Not Found', error: 'Not Found' };
+    }
+    set.status = 500;
+    return {
+      statusCode: 500,
+      message: 'Internal server error',
+      error: 'Internal Server Error',
+    };
+  })
   .decorate('db', db)
   .get('/', () => ({ status: 'ok', runtime: 'bun+elysia' }))
   .get('/health/db', async () => {
     const rows = await db.select().from(roles);
     return { connected: true, roles: rows.map((r) => r.name) };
   })
+  .use(authModule)
   .listen(PORT);
 
 console.log(
