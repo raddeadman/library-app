@@ -88,5 +88,40 @@ cd frontend && npm run lint && npx tsc -b --noEmit && npm run build   # frontend
 - **#8** merged: Orval + TanStack Query codegen, killed manual fetch/state in the frontend.
 - **#10** merged: `docker-compose.yml` for local Postgres (`postgres:17-alpine`, `localhost:5435`) — previously a hand-created container, undocumented.
 - **#12** merged: Prisma → Drizzle ORM swap. Schema kept table-for-table identical; verified live (migrate + seed + full route exercise) against a freshly wiped local DB.
-- **#13** open: fixes a real bug found while testing #12 — admins could change their own role via `PATCH /users/:id/role` with no guard, self-demoting and locking themselves out (roles are re-checked from the DB on every request, not cached in the JWT). Not a DB/migration bug. Fixed in the service layer per review, retargeted to `main` after #10/#12 landed, currently CLEAN and awaiting re-review.
-- **#14** open, doc-only: scoped NestJS → Elysia migration plan, parked in this file — not started.
+- **#13** merged: fixed a real bug found while testing #12 — admins could change their own role via `PATCH /users/:id/role` with no guard, self-demoting and locking themselves out (roles are re-checked from the DB on every request, not cached in the JWT). Not a DB/migration bug. Fixed in the service layer per review.
+- **#14**/#16 in progress: NestJS → Elysia migration, see below.
+
+## Planned: NestJS → Elysia migration
+
+Not started — this is a scoped plan to pick up later, written down so the next session (or agent) doesn't have to re-derive it.
+
+**Open decision, resolve first:** runtime target. Elysia's native home is Bun, not Node.
+- Full switch to Bun: fastest Elysia, but changes CI/Dockerfile/deploy, and Jest under Bun is flaky — `bun:test` is the likely replacement.
+- Elysia on Node: works, less mature, keeps existing Jest/CI/deploy as-is.
+Pick before writing any code — it determines the Dockerfile, CI config, and test runner for the rest of the migration.
+
+**Concept mapping** (what replaces what):
+
+| Nest | Elysia |
+|---|---|
+| `JwtAuthGuard` + `RolesGuard` + `@Roles()` | `.derive()` to attach user from cookie/JWT, `.guard()` macro for role checks per route group |
+| `class-validator` DTOs + global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`) | TypeBox schemas (`t.Object(...)`) — every DTO gets rewritten; need TypeBox's strict-mode equivalent of `forbidNonWhitelisted` |
+| `@nestjs/swagger` decorators → `docs/openapi.json` | `@elysiajs/swagger` plugin, auto-generated from TypeBox schemas |
+| `ThrottlerModule` | `@elysiajs/rate-limit` or manual |
+| `helmet` | community `elysia-helmet` or manual headers |
+| DI (`DrizzleService` injected via constructor) | plain singleton via `.decorate()` — no DI container, schema/db wiring is otherwise unchanged |
+| Nest exception filters (`{message, error, statusCode}` shape) | custom `.onError()` — **must match this shape exactly**, `frontend/src/lib/custom-fetch.ts`'s `ApiError` parsing depends on it |
+
+Biggest cost isn't routes — it's re-deriving guard composition and matching the error-response shape byte-for-byte, since Orval codegen and the frontend both depend on it.
+
+**Ordering:**
+1. Parallel Elysia skeleton, new entrypoint, reuses `src/drizzle/schema.ts` (or `src/prisma/`, whichever ORM PR has landed) untouched.
+2. Port `auth` module first as the proof slice — login/logout, JWT cookie, one guard equivalent. Validates the hard part (cookie output + error shape parity) before scaling to the rest.
+3. `users` → `books` → `borrowed`, in that dependency order (`borrowed` needs both `books` and `users`).
+4. Regenerate `docs/openapi.json` from Elysia's swagger plugin, regenerate the frontend's Orval client, diff against the current spec — frontend should need zero/minimal changes if shapes match.
+5. Swap `start:dev`/`start:prod` scripts over, retire the Nest dependencies, update this file.
+
+**Riskiest unknowns to de-risk early (in the auth proof slice, step 2):**
+- Error response shape parity — wrong shape breaks the frontend silently (no type error, just runtime `ApiError` misparse).
+- TypeBox equivalent of `forbidNonWhitelisted` (reject unknown body fields).
+- Test runner story if the runtime decision lands on Bun.
