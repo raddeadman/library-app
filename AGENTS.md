@@ -82,3 +82,11 @@ cd frontend && npm run lint && npx tsc -b --noEmit && npm run build   # frontend
 - No direct pushes to `main`. Branch per unit of work, open a PR, merge it — even on a side project, the habit is the point.
 - Commit per unit of work, not one giant dump. Format: `type: what changed` (e.g. `feat: borrowed module with lend/return`, `fix: available copies count`, `refactor: split AdminPage into tabs`). A reviewer should be able to read one commit at a time; history should be bisectable.
 - Prefer several small, reviewable commits over one that touches unrelated concerns — e.g. "add a dependency" and "use it in a component" are two commits, not one.
+
+## Progress log (2026-07-12)
+
+- **#8** merged: Orval + TanStack Query codegen, killed manual fetch/state in the frontend.
+- **#10** merged: `docker-compose.yml` for local Postgres (`postgres:17-alpine`, `localhost:5435`) — previously a hand-created container, undocumented.
+- **#12** merged: Prisma → Drizzle ORM swap. Schema kept table-for-table identical; verified live (migrate + seed + full route exercise) against a freshly wiped local DB.
+- **#13** open: fixes a real bug found while testing #12 — admins could change their own role via `PATCH /users/:id/role` with no guard, self-demoting and locking themselves out (roles are re-checked from the DB on every request, not cached in the JWT). Not a DB/migration bug. Fixed in the service layer per review, retargeted to `main` after #10/#12 landed, currently CLEAN and awaiting re-review.
+- **#14** open, doc-only: scoped NestJS → Elysia migration plan, parked in this file — not started.
