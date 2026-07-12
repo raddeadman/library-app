@@ -1,9 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getMyBorrows, returnBorrow } from '@/lib/api'
-import type { BorrowRecord } from '@/lib/api'
+import {
+  getBorrowedControllerFindMineQueryKey,
+  useBorrowedControllerFindMine,
+  useBorrowedControllerReturnBook,
+} from '@/lib/api/generated/borrowed/borrowed'
+import { ApiError } from '@/lib/custom-fetch'
 
 function dueDate(dateBorrowed: string, borrowPeriod: number): string {
   const due = new Date(dateBorrowed)
@@ -13,32 +18,22 @@ function dueDate(dateBorrowed: string, borrowPeriod: number): string {
 
 export function ReturnBookButton() {
   const [open, setOpen] = useState(false)
-  const [borrows, setBorrows] = useState<BorrowRecord[]>([])
-  const [loading, setLoading] = useState(false)
-  const [returningId, setReturningId] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const queryClient = useQueryClient()
 
-  useEffect(() => {
-    if (!open) return
-    setLoading(true)
-    setError(null)
-    getMyBorrows()
-      .then((all) => setBorrows(all.filter((b) => !b.returnedAt)))
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load your borrows'))
-      .finally(() => setLoading(false))
-  }, [open])
+  const { data: allBorrows = [], isLoading: loading } = useBorrowedControllerFindMine({
+    query: { enabled: open },
+  })
+  const borrows = allBorrows.filter((b) => !b.returnedAt)
+  const returnMutation = useBorrowedControllerReturnBook<unknown>({
+    mutation: {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getBorrowedControllerFindMineQueryKey() })
+      },
+    },
+  })
 
-  async function handleReturn(borrowId: string) {
-    setReturningId(borrowId)
-    setError(null)
-    try {
-      await returnBorrow(borrowId)
-      setBorrows((prev) => prev.filter((b) => b.id !== borrowId))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not return this book')
-    } finally {
-      setReturningId(null)
-    }
+  function handleReturn(borrowId: string) {
+    returnMutation.mutate({ id: borrowId })
   }
 
   return (
@@ -69,7 +64,11 @@ export function ReturnBookButton() {
                 <Skeleton className="h-14 w-full bg-amber-50/5" />
               </div>
             )}
-            {error && <p className="text-sm text-red-400">{error}</p>}
+            {returnMutation.error ? (
+              <p className="text-sm text-red-400">
+                {returnMutation.error instanceof ApiError ? returnMutation.error.message : 'Could not return this book'}
+              </p>
+            ) : null}
 
             {!loading && borrows.length === 0 && (
               <p className="mt-2 text-sm text-stone-500">You have no books out right now.</p>
@@ -90,10 +89,10 @@ export function ReturnBookButton() {
                     variant="secondary"
                     size="sm"
                     onClick={() => handleReturn(b.id)}
-                    disabled={returningId === b.id}
+                    disabled={returnMutation.isPending && returnMutation.variables?.id === b.id}
                     className="h-auto flex-shrink-0 bg-amber-50/10 px-3 py-1.5 text-xs font-medium text-stone-100 hover:bg-amber-50/20"
                   >
-                    {returningId === b.id ? 'Returning…' : 'Return'}
+                    {returnMutation.isPending && returnMutation.variables?.id === b.id ? 'Returning…' : 'Return'}
                   </Button>
                 </li>
               ))}

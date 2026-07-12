@@ -1,5 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useQueryClient } from '@tanstack/react-query'
+import { useForm } from 'react-hook-form'
+import { z } from 'zod'
 import { Button } from '@/components/ui/button'
+import { Field, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -10,96 +15,94 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { createBook, getBooks, updateBook } from '@/lib/api'
-import type { Book } from '@/lib/api'
+import {
+  getBooksControllerFindAllQueryKey,
+  useBooksControllerCreate,
+  useBooksControllerFindAll,
+  useBooksControllerUpdate,
+} from '@/lib/api/generated/books/books'
+import type { BookDto } from '@/lib/api/generated/models'
+import { ApiError } from '@/lib/custom-fetch'
 import { useDebouncedValue } from '@/lib/useDebouncedValue'
 
-interface BookFormState {
-  title: string
-  author: string
-  isbn: string
-  copies: string
-}
+const bookSchema = z.object({
+  title: z.string().min(1, 'Title is required'),
+  author: z.string().min(1, 'Author is required'),
+  isbn: z.string().optional(),
+  copies: z.number().int().min(1, 'Must be at least 1'),
+})
 
-const EMPTY_BOOK_FORM: BookFormState = { title: '', author: '', isbn: '', copies: '1' }
+type BookFormValues = z.infer<typeof bookSchema>
+
+const EMPTY_BOOK_FORM: BookFormValues = { title: '', author: '', isbn: '', copies: 1 }
 
 export function BooksTab() {
+  const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebouncedValue(search, 1000)
 
-  const [books, setBooks] = useState<Book[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const {
+    data: books = [],
+    isLoading: loading,
+    error: queryError,
+  } = useBooksControllerFindAll({ search: debouncedSearch || undefined })
+  const error = queryError instanceof ApiError ? queryError.message : queryError ? 'Failed to load books' : null
 
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [editForm, setEditForm] = useState<BookFormState>(EMPTY_BOOK_FORM)
-  const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState<string | null>(null)
-
   const [showAddForm, setShowAddForm] = useState(false)
-  const [addForm, setAddForm] = useState<BookFormState>(EMPTY_BOOK_FORM)
-  const [adding, setAdding] = useState(false)
-  const [addError, setAddError] = useState<string | null>(null)
 
-  function loadBooks() {
-    setLoading(true)
-    setError(null)
-    getBooks(debouncedSearch)
-      .then(setBooks)
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load books'))
-      .finally(() => setLoading(false))
+  const editForm = useForm<BookFormValues>({
+    resolver: zodResolver(bookSchema),
+    defaultValues: EMPTY_BOOK_FORM,
+  })
+  const addForm = useForm<BookFormValues>({
+    resolver: zodResolver(bookSchema),
+    defaultValues: EMPTY_BOOK_FORM,
+  })
+
+  function invalidateBooks() {
+    queryClient.invalidateQueries({ queryKey: getBooksControllerFindAllQueryKey() })
   }
 
-  useEffect(loadBooks, [debouncedSearch])
+  const createMutation = useBooksControllerCreate<unknown>({
+    mutation: {
+      onSuccess: () => {
+        addForm.reset(EMPTY_BOOK_FORM)
+        setShowAddForm(false)
+        invalidateBooks()
+      },
+    },
+  })
+  const updateMutation = useBooksControllerUpdate<unknown>({
+    mutation: {
+      onSuccess: () => {
+        setEditingId(null)
+        invalidateBooks()
+      },
+    },
+  })
 
-  function startEdit(book: Book) {
+  function startEdit(book: BookDto) {
     setEditingId(book.id)
-    setSaveError(null)
-    setEditForm({
+    editForm.reset({
       title: book.title,
       author: book.author,
       isbn: book.isbn ?? '',
-      copies: String(book.copies),
+      copies: book.copies,
     })
   }
 
-  async function handleSave(bookId: string) {
-    setSaving(true)
-    setSaveError(null)
-    try {
-      await updateBook(bookId, {
-        title: editForm.title,
-        author: editForm.author,
-        isbn: editForm.isbn || undefined,
-        copies: Number(editForm.copies),
-      })
-      setEditingId(null)
-      loadBooks()
-    } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Could not save book')
-    } finally {
-      setSaving(false)
-    }
+  function onSave(bookId: string, values: BookFormValues) {
+    updateMutation.mutate({
+      id: bookId,
+      data: { title: values.title, author: values.author, isbn: values.isbn || undefined, copies: values.copies },
+    })
   }
 
-  async function handleAdd() {
-    setAdding(true)
-    setAddError(null)
-    try {
-      await createBook({
-        title: addForm.title,
-        author: addForm.author,
-        isbn: addForm.isbn || undefined,
-        copies: Number(addForm.copies) || 1,
-      })
-      setAddForm(EMPTY_BOOK_FORM)
-      setShowAddForm(false)
-      loadBooks()
-    } catch (err) {
-      setAddError(err instanceof Error ? err.message : 'Could not add book')
-    } finally {
-      setAdding(false)
-    }
+  function onAdd(values: BookFormValues) {
+    createMutation.mutate({
+      data: { title: values.title, author: values.author, isbn: values.isbn || undefined, copies: values.copies },
+    })
   }
 
   return (
@@ -122,48 +125,57 @@ export function BooksTab() {
       </div>
 
       {showAddForm && (
-        <div className="mt-4 space-y-3 rounded-2xl border border-amber-100/10 bg-amber-50/5 p-4">
+        <form
+          onSubmit={addForm.handleSubmit(onAdd)}
+          className="mt-4 space-y-3 rounded-2xl border border-amber-100/10 bg-amber-50/5 p-4"
+        >
           <p className="text-xs font-medium uppercase tracking-wide text-stone-500">New book</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input
-              required
-              placeholder="Title"
-              value={addForm.title}
-              onChange={(e) => setAddForm((f) => ({ ...f, title: e.target.value }))}
-              className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
-            />
-            <Input
-              required
-              placeholder="Author"
-              value={addForm.author}
-              onChange={(e) => setAddForm((f) => ({ ...f, author: e.target.value }))}
-              className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
-            />
+            <Field>
+              <Input
+                placeholder="Title"
+                {...addForm.register('title')}
+                className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
+              />
+              <FieldError errors={[addForm.formState.errors.title]} />
+            </Field>
+            <Field>
+              <Input
+                placeholder="Author"
+                {...addForm.register('author')}
+                className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
+              />
+              <FieldError errors={[addForm.formState.errors.author]} />
+            </Field>
             <Input
               placeholder="ISBN (optional)"
-              value={addForm.isbn}
-              onChange={(e) => setAddForm((f) => ({ ...f, isbn: e.target.value }))}
+              {...addForm.register('isbn')}
               className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
             />
-            <Input
-              type="number"
-              min={1}
-              placeholder="Copies"
-              value={addForm.copies}
-              onChange={(e) => setAddForm((f) => ({ ...f, copies: e.target.value }))}
-              className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
-            />
+            <Field>
+              <Input
+                type="number"
+                min={1}
+                placeholder="Copies"
+                {...addForm.register('copies', { valueAsNumber: true })}
+                className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
+              />
+              <FieldError errors={[addForm.formState.errors.copies]} />
+            </Field>
           </div>
-          {addError && <p className="text-sm text-red-400">{addError}</p>}
+          {createMutation.error ? (
+            <p className="text-sm text-red-400">
+              {createMutation.error instanceof ApiError ? createMutation.error.message : 'Could not add book'}
+            </p>
+          ) : null}
           <Button
-            type="button"
-            disabled={adding || !addForm.title || !addForm.author}
-            onClick={handleAdd}
+            type="submit"
+            disabled={createMutation.isPending}
             className="h-auto bg-red-800 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
           >
-            {adding ? 'Adding…' : 'Add book'}
+            {createMutation.isPending ? 'Adding…' : 'Add book'}
           </Button>
-        </div>
+        </form>
       )}
 
       <div className="mt-6">
@@ -198,40 +210,47 @@ export function BooksTab() {
                       <TableCell colSpan={5}>
                         <div className="space-y-3 py-2">
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            <Field>
+                              <Input
+                                {...editForm.register('title')}
+                                className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
+                              />
+                              <FieldError errors={[editForm.formState.errors.title]} />
+                            </Field>
+                            <Field>
+                              <Input
+                                {...editForm.register('author')}
+                                className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
+                              />
+                              <FieldError errors={[editForm.formState.errors.author]} />
+                            </Field>
                             <Input
-                              required
-                              value={editForm.title}
-                              onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))}
+                              {...editForm.register('isbn')}
                               className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
                             />
-                            <Input
-                              required
-                              value={editForm.author}
-                              onChange={(e) => setEditForm((f) => ({ ...f, author: e.target.value }))}
-                              className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
-                            />
-                            <Input
-                              value={editForm.isbn}
-                              onChange={(e) => setEditForm((f) => ({ ...f, isbn: e.target.value }))}
-                              className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
-                            />
-                            <Input
-                              type="number"
-                              min={1}
-                              value={editForm.copies}
-                              onChange={(e) => setEditForm((f) => ({ ...f, copies: e.target.value }))}
-                              className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
-                            />
+                            <Field>
+                              <Input
+                                type="number"
+                                min={1}
+                                {...editForm.register('copies', { valueAsNumber: true })}
+                                className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
+                              />
+                              <FieldError errors={[editForm.formState.errors.copies]} />
+                            </Field>
                           </div>
-                          {saveError && <p className="text-sm text-red-400">{saveError}</p>}
+                          {updateMutation.error ? (
+                            <p className="text-sm text-red-400">
+                              {updateMutation.error instanceof ApiError ? updateMutation.error.message : 'Could not save book'}
+                            </p>
+                          ) : null}
                           <div className="flex gap-2">
                             <Button
                               type="button"
-                              disabled={saving || !editForm.title || !editForm.author}
-                              onClick={() => handleSave(book.id)}
+                              disabled={updateMutation.isPending}
+                              onClick={editForm.handleSubmit((values) => onSave(book.id, values))}
                               className="h-auto bg-red-800 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
                             >
-                              {saving ? 'Saving…' : 'Save'}
+                              {updateMutation.isPending ? 'Saving…' : 'Save'}
                             </Button>
                             <Button
                               type="button"

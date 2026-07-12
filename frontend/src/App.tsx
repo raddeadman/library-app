@@ -4,24 +4,25 @@ import { GalleryPage } from '@/components/app/GalleryPage'
 import { BorrowListPage } from '@/components/app/BorrowListPage'
 import { AdminPage } from '@/components/app/AdminPage'
 import { LoginScreen } from '@/components/app/LoginScreen'
-import { logout } from '@/lib/api'
-import type { LoginResult } from '@/lib/api'
+import { useAuthControllerLogout } from '@/lib/api/generated/auth/auth'
+import type { LoginResponseDto } from '@/lib/api/generated/models'
 
 const SESSION_STORAGE_KEY = 'rbac-app-session'
 
-function loadStoredSession(): LoginResult | null {
+function loadStoredSession(): LoginResponseDto | null {
   try {
     const raw = localStorage.getItem(SESSION_STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as LoginResult) : null
+    return raw ? (JSON.parse(raw) as LoginResponseDto) : null
   } catch {
     return null
   }
 }
 
 function App() {
-  const [session, setSession] = useState<LoginResult | null>(loadStoredSession)
+  const [session, setSession] = useState<LoginResponseDto | null>(loadStoredSession)
+  const logoutMutation = useAuthControllerLogout()
 
-  function handleLogin(result: LoginResult) {
+  function handleLogin(result: LoginResponseDto) {
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(result))
     setSession(result)
   }
@@ -32,8 +33,7 @@ function App() {
   }
 
   function handleLogout() {
-    logout().catch(() => {})
-    clearSession()
+    logoutMutation.mutate(undefined, { onSettled: clearSession })
   }
 
   useEffect(() => {

@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { getAllBorrows } from '@/lib/api'
-import type { BorrowRecord } from '@/lib/api'
+import { useBorrowedControllerFindAll } from '@/lib/api/generated/borrowed/borrowed'
+import type { BorrowedRecordDto } from '@/lib/api/generated/models'
+import { ApiError } from '@/lib/custom-fetch'
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -16,18 +16,12 @@ function dueDate(dateBorrowed: string, borrowPeriod: number): string {
 }
 
 export function BorrowListPage() {
-  const [borrows, setBorrows] = useState<BorrowRecord[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    setLoading(true)
-    setError(null)
-    getAllBorrows()
-      .then(setBorrows)
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load borrow list'))
-      .finally(() => setLoading(false))
-  }, [])
+  const {
+    data: borrows = [],
+    isLoading: loading,
+    error: queryError,
+  } = useBorrowedControllerFindAll<BorrowedRecordDto[], unknown>()
+  const error = queryError instanceof ApiError ? queryError.message : queryError ? 'Failed to load borrow list' : null
 
   const activeCount = borrows.filter((b) => !b.returnedAt).length
 

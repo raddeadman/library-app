@@ -4,35 +4,48 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import CircularGallery from '@/components/ui/circular-gallery'
 import { BookDetailModal } from '@/components/app/BookDetailModal'
+import type { CatalogBook } from '@/components/app/BookDetailModal'
 import { ReturnBookButton } from '@/components/app/ReturnBookButton'
-import { books, coverUrl } from '@/data/books'
-import type { Book } from '@/data/books'
-import type { LoginResult } from '@/lib/api'
+import { coverUrl } from '@/data/books'
+import { useBooksControllerFindAll } from '@/lib/api/generated/books/books'
+import type { BookDto, LoginResponseDto } from '@/lib/api/generated/models'
+import { ApiError } from '@/lib/custom-fetch'
 import { useDebouncedValue } from '@/lib/useDebouncedValue'
 
 const MAX_DEFAULT_BOOKS = 12
 
 interface GalleryPageProps {
-  session: LoginResult
+  session: LoginResponseDto
   onLogout: () => void
 }
 
 export function GalleryPage({ session, onLogout }: GalleryPageProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const debouncedSearchQuery = useDebouncedValue(searchQuery, 1000)
-  const [selectedBook, setSelectedBook] = useState<Book | null>(null)
+  const [selectedBook, setSelectedBook] = useState<CatalogBook | null>(null)
 
   const isAdmin = session.user.roles.includes('ADMIN')
   const isStaff = isAdmin || session.user.roles.includes('LIBRARIAN')
 
+  const {
+    data: allBooks = [],
+    isLoading: loadingCatalog,
+    error: catalogQueryError,
+  } = useBooksControllerFindAll<BookDto[], unknown>()
+  const catalogError =
+    catalogQueryError instanceof ApiError ? catalogQueryError.message : catalogQueryError ? 'Failed to load the catalog' : null
+
+  // Only books with an ISBN have a fetchable cover, so that's what the gallery can show.
+  const catalogBooks = useMemo(() => allBooks.filter((b): b is CatalogBook => !!b.isbn), [allBooks])
+
   const filteredBooks = useMemo(() => {
     const q = debouncedSearchQuery.trim().toLowerCase()
-    if (!q) return books.slice(0, MAX_DEFAULT_BOOKS)
-    return books.filter((b) => b.title.toLowerCase().includes(q))
-  }, [debouncedSearchQuery])
+    if (!q) return catalogBooks.slice(0, MAX_DEFAULT_BOOKS)
+    return catalogBooks.filter((b) => b.title.toLowerCase().includes(q))
+  }, [catalogBooks, debouncedSearchQuery])
 
   const galleryItems = useMemo(
-    () => filteredBooks.map((b) => ({ image: coverUrl(b.isbn), text: b.title, id: b.isbn })),
+    () => filteredBooks.map((b) => ({ image: coverUrl(b.isbn), text: b.title, id: b.id })),
     [filteredBooks],
   )
 
@@ -46,7 +59,7 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
   const hasResults = filteredBooks.length > 0
 
   function handleItemClick(item: { id?: string }) {
-    const book = books.find((b) => b.isbn === item.id)
+    const book = catalogBooks.find((b) => b.id === item.id)
     if (book) setSelectedBook(book)
   }
 
@@ -107,7 +120,15 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
 
       <main className="relative z-10 flex min-h-0 flex-1 flex-col px-4 sm:px-6">
         <div className="relative min-h-0 flex-1 w-full">
-          {hasResults ? (
+          {loadingCatalog ? (
+            <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
+              <p className="text-sm text-stone-300">Loading the catalog…</p>
+            </div>
+          ) : catalogError ? (
+            <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
+              <p className="text-sm text-red-400">{catalogError}</p>
+            </div>
+          ) : hasResults ? (
             <CircularGallery
               key={galleryItems.map((i) => i.text).join('|')}
               items={galleryItems}
@@ -170,7 +191,7 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
           </div>
           <p className="h-5 text-xs text-stone-400">
             {hasResults
-              ? `Showing ${filteredBooks.length} of ${books.length} books`
+              ? `Showing ${filteredBooks.length} of ${catalogBooks.length} books`
               : ''}
           </p>
         </div>

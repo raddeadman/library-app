@@ -13,6 +13,9 @@ dist-ssr
 *.local
 .env
 
+# Orval codegen output — regenerated from ../docs/openapi.json via `npx orval`
+src/lib/api/generated/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
