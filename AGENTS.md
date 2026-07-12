@@ -88,5 +88,39 @@ cd frontend && npm run lint && npx tsc -b --noEmit && npm run build   # frontend
 - **#8** merged: Orval + TanStack Query codegen, killed manual fetch/state in the frontend.
 - **#10** merged: `docker-compose.yml` for local Postgres (`postgres:17-alpine`, `localhost:5435`) — previously a hand-created container, undocumented.
 - **#12** merged: Prisma → Drizzle ORM swap. Schema kept table-for-table identical; verified live (migrate + seed + full route exercise) against a freshly wiped local DB.
-- **#13** open: fixes a real bug found while testing #12 — admins could change their own role via `PATCH /users/:id/role` with no guard, self-demoting and locking themselves out (roles are re-checked from the DB on every request, not cached in the JWT). Not a DB/migration bug. Fixed in the service layer per review, retargeted to `main` after #10/#12 landed, currently CLEAN and awaiting re-review.
-- **#14** open, doc-only: scoped NestJS → Elysia migration plan, parked in this file — not started.
+- **#13** merged: fixed a real bug found while testing #12 — admins could change their own role via `PATCH /users/:id/role` with no guard, self-demoting and locking themselves out (roles are re-checked from the DB on every request, not cached in the JWT). Not a DB/migration bug. Fixed in the service layer per review.
+- **#14**/#16 in progress: NestJS → Elysia migration, see below.
+
+## In progress: NestJS → Elysia migration
+
+Branch: `docs/elysia-migration-plan`. Started — step 1 of the ordering below is done, step 2 (auth port) not started.
+
+**Runtime decision: Bun (resolved).** Full switch, not Elysia-on-Node. Bun installed at `~/.bun/bin/bun` (not on `$PATH` by default in a fresh shell — `export PATH="$HOME/.bun/bin:$PATH"` or `source ~/.bashrc`). Elysia deps (`elysia`, `@elysiajs/swagger`) were added with `bun add`, which migrated to a `bun.lock` alongside the existing `package-lock.json` — both lockfiles coexist deliberately until step 5, when the Nest side (and `package-lock.json`) gets retired.
+
+**Step 1 done:** `src/elysia/` — `db.ts` (plain `drizzle(pool, { schema })` singleton, no DI, reuses `src/drizzle/schema.ts` untouched) and `index.ts` (Elysia app, port `3212` via `ELYSIA_PORT`, `@elysiajs/swagger` at `/docs`, a `/health/db` route). Run with `npm run elysia:dev` (needs Bun on `$PATH`). Verified live: boots under Bun, `/health/db` round-trips a real query against the same dev Postgres the Nest app uses, and the Nest app (port `3211`) still boots and serves fine with both running side by side — confirms the DB layer is genuinely shareable between the two stacks during the transition.
+
+**Concept mapping** (what replaces what):
+
+| Nest | Elysia |
+|---|---|
+| `JwtAuthGuard` + `RolesGuard` + `@Roles()` | `.derive()` to attach user from cookie/JWT, `.guard()` macro for role checks per route group |
+| `class-validator` DTOs + global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`) | TypeBox schemas (`t.Object(...)`) — every DTO gets rewritten; need TypeBox's strict-mode equivalent of `forbidNonWhitelisted` |
+| `@nestjs/swagger` decorators → `docs/openapi.json` | `@elysiajs/swagger` plugin, auto-generated from TypeBox schemas |
+| `ThrottlerModule` | `@elysiajs/rate-limit` or manual |
+| `helmet` | community `elysia-helmet` or manual headers |
+| DI (`DrizzleService` injected via constructor) | plain singleton via `.decorate()` — no DI container, schema/db wiring is otherwise unchanged |
+| Nest exception filters (`{message, error, statusCode}` shape) | custom `.onError()` — **must match this shape exactly**, `frontend/src/lib/custom-fetch.ts`'s `ApiError` parsing depends on it |
+
+Biggest cost isn't routes — it's re-deriving guard composition and matching the error-response shape byte-for-byte, since Orval codegen and the frontend both depend on it.
+
+**Ordering:**
+1. ~~Parallel Elysia skeleton, new entrypoint, reuses `src/drizzle/schema.ts` untouched.~~ Done — see above.
+2. **Next up.** Port `auth` module as the proof slice — login/logout, JWT cookie, one guard equivalent. Validates the hard part (cookie output + error shape parity) before scaling to the rest.
+3. `users` → `books` → `borrowed`, in that dependency order (`borrowed` needs both `books` and `users`).
+4. Regenerate `docs/openapi.json` from Elysia's swagger plugin, regenerate the frontend's Orval client, diff against the current spec — frontend should need zero/minimal changes if shapes match.
+5. Swap `start:dev`/`start:prod` scripts over, retire the Nest dependencies (and `package-lock.json`), update this file.
+
+**Riskiest unknowns to de-risk early (in the auth proof slice, step 2):**
+- Error response shape parity — wrong shape breaks the frontend silently (no type error, just runtime `ApiError` misparse).
+- TypeBox equivalent of `forbidNonWhitelisted` (reject unknown body fields).
+- Test runner: decision landed on Bun, so this needs `bun:test` — Jest under Bun is flaky. Not yet resolved; the existing Jest suite has zero coverage today (one placeholder test), so there's little to actually port.
