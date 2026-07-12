@@ -3,15 +3,32 @@ import { books, borrowed } from '../../drizzle/schema';
 import { db } from '../db';
 import { ResourceNotFoundError } from '../errors';
 
-export async function findBookOrThrow(id: string) {
+interface BookRow {
+  id: string;
+  title: string;
+  author: string;
+  isbn: string | null;
+  copies: number;
+  createdAt: Date;
+}
+
+function toBookDto(book: BookRow) {
+  return { ...book, createdAt: book.createdAt.toISOString() };
+}
+
+async function findRawBookOrThrow(id: string) {
   const book = await db.query.books.findFirst({ where: eq(books.id, id) });
   if (!book) throw new ResourceNotFoundError(`Book ${id} not found`);
   return book;
 }
 
-export function findAllBooks(search?: string) {
+export async function findBookOrThrow(id: string) {
+  return toBookDto(await findRawBookOrThrow(id));
+}
+
+export async function findAllBooks(search?: string) {
   const trimmed = search?.trim();
-  return db
+  const rows = await db
     .select()
     .from(books)
     .where(
@@ -23,6 +40,7 @@ export function findAllBooks(search?: string) {
         : undefined,
     )
     .orderBy(asc(books.createdAt));
+  return rows.map(toBookDto);
 }
 
 export async function findBookAvailability(isbn: string) {
@@ -36,7 +54,7 @@ export async function findBookAvailability(isbn: string) {
     .where(and(eq(borrowed.bookUuid, book.id), isNull(borrowed.returnedAt)));
 
   return {
-    ...book,
+    ...toBookDto(book),
     activeBorrows,
     availableCopies: book.copies - activeBorrows,
   };
@@ -49,23 +67,23 @@ export async function createBook(dto: {
   copies?: number;
 }) {
   const [book] = await db.insert(books).values(dto).returning();
-  return book;
+  return toBookDto(book);
 }
 
 export async function updateBook(
   id: string,
   dto: Partial<{ title: string; author: string; isbn: string; copies: number }>,
 ) {
-  await findBookOrThrow(id);
+  await findRawBookOrThrow(id);
   const [book] = await db
     .update(books)
     .set(dto)
     .where(eq(books.id, id))
     .returning();
-  return book;
+  return toBookDto(book);
 }
 
 export async function deleteBook(id: string) {
-  await findBookOrThrow(id);
+  await findRawBookOrThrow(id);
   await db.delete(books).where(eq(books.id, id));
 }

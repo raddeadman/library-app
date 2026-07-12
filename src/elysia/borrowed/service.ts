@@ -7,19 +7,72 @@ import {
   ResourceNotFoundError,
 } from '../errors';
 
-export function findAllBorrowed() {
-  return db.query.borrowed.findMany({
+interface BorrowedRow {
+  id: string;
+  bookUuid: string;
+  userId: string;
+  dateBorrowed: Date;
+  borrowPeriod: number;
+  returnedAt: Date | null;
+  book: {
+    id: string;
+    title: string;
+    author: string;
+    isbn: string | null;
+    copies: number;
+    createdAt: Date;
+  };
+  user?: {
+    id: string;
+    name: string;
+    email: string;
+    phone: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+  };
+}
+
+function toBorrowedRecordDto(record: BorrowedRow) {
+  return {
+    id: record.id,
+    bookUuid: record.bookUuid,
+    userId: record.userId,
+    dateBorrowed: record.dateBorrowed.toISOString(),
+    borrowPeriod: record.borrowPeriod,
+    returnedAt: record.returnedAt ? record.returnedAt.toISOString() : null,
+    book: { ...record.book, createdAt: record.book.createdAt.toISOString() },
+    user: record.user
+      ? {
+          ...record.user,
+          createdAt: record.user.createdAt.toISOString(),
+          updatedAt: record.user.updatedAt.toISOString(),
+        }
+      : undefined,
+  };
+}
+
+async function fetchBorrowedWithBookAndUser(id: string) {
+  return db.query.borrowed.findFirst({
+    where: eq(borrowed.id, id),
     with: { book: true, user: true },
-    orderBy: [desc(borrowed.dateBorrowed)],
   });
 }
 
-export function findMyBorrowed(userId: string) {
-  return db.query.borrowed.findMany({
+export async function findAllBorrowed() {
+  const rows = await db.query.borrowed.findMany({
+    with: { book: true, user: true },
+    orderBy: [desc(borrowed.dateBorrowed)],
+  });
+  return rows.map(toBorrowedRecordDto);
+}
+
+export async function findMyBorrowed(userId: string) {
+  const rows = await db.query.borrowed.findMany({
     where: eq(borrowed.userId, userId),
     with: { book: true },
     orderBy: [desc(borrowed.dateBorrowed)],
   });
+  return rows.map(toBorrowedRecordDto);
 }
 
 export async function lendBook(dto: {
@@ -54,10 +107,8 @@ export async function lendBook(dto: {
     })
     .returning();
 
-  return db.query.borrowed.findFirst({
-    where: eq(borrowed.id, created.id),
-    with: { book: true, user: true },
-  });
+  const record = await fetchBorrowedWithBookAndUser(created.id);
+  return toBorrowedRecordDto(record!);
 }
 
 export async function returnBorrowedBook(
@@ -83,8 +134,6 @@ export async function returnBorrowedBook(
     .set({ returnedAt: new Date() })
     .where(eq(borrowed.id, id));
 
-  return db.query.borrowed.findFirst({
-    where: eq(borrowed.id, id),
-    with: { book: true, user: true },
-  });
+  const updated = await fetchBorrowedWithBookAndUser(id);
+  return toBorrowedRecordDto(updated!);
 }

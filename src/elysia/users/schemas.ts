@@ -16,3 +16,30 @@ export const changeRoleBodySchema = t.Object(
   },
   { additionalProperties: false },
 );
+
+export const roleObjectSchema = t.Object({
+  id: t.String({ format: 'uuid' }),
+  name: t.Enum(RoleName),
+});
+
+export const userRoleSchema = t.Object({
+  id: t.String({ format: 'uuid' }),
+  userId: t.String({ format: 'uuid' }),
+  roleId: t.String({ format: 'uuid' }),
+  role: roleObjectSchema,
+});
+
+export const userSchema = t.Object({
+  id: t.String({ format: 'uuid' }),
+  name: t.String(),
+  email: t.String(),
+  phone: t.Union([t.String(), t.Null()]),
+  createdAt: t.String({ format: 'date-time' }),
+  updatedAt: t.String({ format: 'date-time' }),
+  roles: t.Array(userRoleSchema),
+});
+
+export const borrowerSchema = t.Object({
+  id: t.String({ format: 'uuid' }),
+  name: t.String(),
+});
