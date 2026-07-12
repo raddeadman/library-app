@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { asc, eq } from 'drizzle-orm';
 import { DrizzleService } from '../drizzle/drizzle.service';
 import { RoleName, roles, userRoles, users } from '../drizzle/schema';
@@ -34,7 +38,11 @@ export class UsersService {
     return this.findOne(id);
   }
 
-  async changeRole(userId: string, role: RoleName) {
+  async changeRole(userId: string, role: RoleName, currentUserId: string) {
+    if (userId === currentUserId) {
+      throw new BadRequestException('You cannot change your own role');
+    }
+
     await this.findOne(userId);
 
     const roleRecord = await this.drizzle.db.query.roles.findFirst({
