@@ -211,6 +211,9 @@
               }
             }
           },
+          "400": {
+            "description": "Cannot change your own role"
+          },
           "401": {
             "description": "Missing or invalid access token"
           },
