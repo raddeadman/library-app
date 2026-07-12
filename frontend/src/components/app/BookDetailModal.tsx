@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -13,11 +12,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import type { Book } from '@/data/books'
 import { coverUrl } from '@/data/books'
 import { useBooksControllerFindByIsbn } from '@/lib/api/generated/books/books'
 import { useBorrowedControllerLend } from '@/lib/api/generated/borrowed/borrowed'
-import type { BookAvailabilityDto } from '@/lib/api/generated/models'
+import type { BookAvailabilityDto, BookDto } from '@/lib/api/generated/models'
 import { useUsersControllerFindBorrowers } from '@/lib/api/generated/users/users'
 import { ApiError } from '@/lib/custom-fetch'
 
@@ -28,8 +26,10 @@ const lendSchema = z.object({
 
 type LendFormValues = z.infer<typeof lendSchema>
 
+export type CatalogBook = BookDto & { isbn: string }
+
 interface BookDetailModalProps {
-  book: Book
+  book: CatalogBook
   onClose: () => void
   session: { roles: string[] }
 }
@@ -47,29 +47,25 @@ export function BookDetailModal({ book, onClose, session }: BookDetailModalProps
 
   const { data: borrowers = [] } = useUsersControllerFindBorrowers({ query: { enabled: canLend } })
 
-  const [lendError, setLendError] = useState<string | null>(null)
-  const [lendSuccess, setLendSuccess] = useState(false)
-  const lendMutation = useBorrowedControllerLend()
+  const lendMutation = useBorrowedControllerLend<unknown>({
+    mutation: {
+      onSuccess: () => {
+        form.reset({ userId: '', borrowPeriod: 14 })
+        refetchStatus()
+      },
+    },
+  })
 
   const form = useForm<LendFormValues>({
     resolver: zodResolver(lendSchema),
     defaultValues: { userId: '', borrowPeriod: 14 },
   })
 
-  async function onLend(values: LendFormValues) {
+  function onLend(values: LendFormValues) {
     if (!status) return
-    setLendError(null)
-    setLendSuccess(false)
-    try {
-      await lendMutation.mutateAsync({
-        data: { bookId: status.id, userId: values.userId, borrowPeriod: values.borrowPeriod },
-      })
-      setLendSuccess(true)
-      form.reset({ userId: '', borrowPeriod: 14 })
-      refetchStatus()
-    } catch (err) {
-      setLendError(err instanceof ApiError ? err.message : 'Could not lend this book')
-    }
+    lendMutation.mutate({
+      data: { bookId: status.id, userId: values.userId, borrowPeriod: values.borrowPeriod },
+    })
   }
 
   return (
@@ -117,8 +113,12 @@ export function BookDetailModal({ book, onClose, session }: BookDetailModalProps
               )}
             </p>
           )}
-          {lendSuccess && <p className="mt-2 text-sm text-emerald-400">Lent successfully.</p>}
-          {lendError && <p className="mt-2 text-sm text-red-400">{lendError}</p>}
+          {lendMutation.isSuccess && <p className="mt-2 text-sm text-emerald-400">Lent successfully.</p>}
+          {lendMutation.error ? (
+            <p className="mt-2 text-sm text-red-400">
+              {lendMutation.error instanceof ApiError ? lendMutation.error.message : 'Could not lend this book'}
+            </p>
+          ) : null}
         </div>
 
         {!canLend && status && status.availableCopies > 0 && (
