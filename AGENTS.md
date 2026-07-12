@@ -93,11 +93,18 @@ cd frontend && npm run lint && npx tsc -b --noEmit && npm run build   # frontend
 
 ## In progress: NestJS → Elysia migration
 
-Branch: `docs/elysia-migration-plan`. Started — step 1 of the ordering below is done, step 2 (auth port) not started.
+Branches: `docs/elysia-migration-plan` (step 1), `feat/elysia-auth-module` stacked on it (step 2). Steps 1 and 2 of the ordering below are done; step 3 (users/books/borrowed) not started.
 
-**Runtime decision: Bun (resolved).** Full switch, not Elysia-on-Node. Bun installed at `~/.bun/bin/bun` (not on `$PATH` by default in a fresh shell — `export PATH="$HOME/.bun/bin:$PATH"` or `source ~/.bashrc`). Elysia deps (`elysia`, `@elysiajs/swagger`) were added with `bun add`, which migrated to a `bun.lock` alongside the existing `package-lock.json` — both lockfiles coexist deliberately until step 5, when the Nest side (and `package-lock.json`) gets retired.
+**Runtime decision: Bun (resolved).** Full switch, not Elysia-on-Node. Bun installed at `~/.bun/bin/bun` (not on `$PATH` by default in a fresh shell — `export PATH="$HOME/.bun/bin:$PATH"` or `source ~/.bashrc`). Elysia deps were added with `bun add`, which migrated to a `bun.lock` alongside the existing `package-lock.json` — both lockfiles coexist deliberately until step 5, when the Nest side (and `package-lock.json`) gets retired.
 
-**Step 1 done:** `src/elysia/` — `db.ts` (plain `drizzle(pool, { schema })` singleton, no DI, reuses `src/drizzle/schema.ts` untouched) and `index.ts` (Elysia app, port `3212` via `ELYSIA_PORT`, `@elysiajs/swagger` at `/docs`, a `/health/db` route). Run with `npm run elysia:dev` (needs Bun on `$PATH`). Verified live: boots under Bun, `/health/db` round-trips a real query against the same dev Postgres the Nest app uses, and the Nest app (port `3211`) still boots and serves fine with both running side by side — confirms the DB layer is genuinely shareable between the two stacks during the transition.
+**Step 1 done:** `src/elysia/` — `db.ts` (plain `drizzle(pool, { schema })` singleton, no DI, reuses `src/drizzle/schema.ts` untouched) and `index.ts` (Elysia app, port `3212` via `ELYSIA_PORT`, `@elysiajs/swagger` at `/docs`, a `/health/db` route). Run with `npm run elysia:dev` (needs Bun on `$PATH`).
+
+**Step 2 done:** `src/elysia/auth/index.ts` — `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` (the guard-equivalent proof: a `.derive()` reading the `access_token` cookie or `Authorization: Bearer`, verifying via `@elysiajs/jwt`, loading the user + roles from Drizzle). Two real gaps found and fixed by testing live against actual HTTP requests, not just types:
+- The JWT itself needs an explicit `exp` claim per `.sign()` call (`exp: process.env.JWT_EXPIRES_IN`) — it is **not** inherited from the cookie's `maxAge`, those are two independent things.
+- Elysia's `normalize` option defaults to `true`, which **silently strips** unknown body properties instead of rejecting them — `t.Object(props, { additionalProperties: false })` only rejects when the app is constructed with `new Elysia({ normalize: false })`. This is the actual `forbidNonWhitelisted` equivalent; the per-schema flag alone does nothing under the default config.
+- Validation error messages needed a manual map from `error.all.map(e => e.summary)` in `.onError()` — the raw `ValidationError.message` is a multi-line JSON dump, not a clean string.
+
+Cookie/error shape parity confirmed correct by direct comparison against the Nest app's actual responses (not assumed): `Set-Cookie` attributes (`HttpOnly`, `SameSite=Lax`, `Max-Age`, no `Secure` outside prod) match, and error bodies are `{statusCode, message, error}` with `message` as a string or string array either way.
 
 **Concept mapping** (what replaces what):
 
@@ -114,13 +121,14 @@ Branch: `docs/elysia-migration-plan`. Started — step 1 of the ordering below i
 Biggest cost isn't routes — it's re-deriving guard composition and matching the error-response shape byte-for-byte, since Orval codegen and the frontend both depend on it.
 
 **Ordering:**
-1. ~~Parallel Elysia skeleton, new entrypoint, reuses `src/drizzle/schema.ts` untouched.~~ Done — see above.
-2. **Next up.** Port `auth` module as the proof slice — login/logout, JWT cookie, one guard equivalent. Validates the hard part (cookie output + error shape parity) before scaling to the rest.
-3. `users` → `books` → `borrowed`, in that dependency order (`borrowed` needs both `books` and `users`).
+1. ~~Parallel Elysia skeleton, new entrypoint, reuses `src/drizzle/schema.ts` untouched.~~ Done.
+2. ~~Port `auth` module as the proof slice — login/logout, JWT cookie, one guard equivalent.~~ Done.
+3. **Next up.** `users` → `books` → `borrowed`, in that dependency order (`borrowed` needs both `books` and `users`). The `RolesGuard` equivalent (not just `JwtAuthGuard`) gets its first real exercise here, since `auth` itself has no role-gated routes.
 4. Regenerate `docs/openapi.json` from Elysia's swagger plugin, regenerate the frontend's Orval client, diff against the current spec — frontend should need zero/minimal changes if shapes match.
 5. Swap `start:dev`/`start:prod` scripts over, retire the Nest dependencies (and `package-lock.json`), update this file.
 
-**Riskiest unknowns to de-risk early (in the auth proof slice, step 2):**
-- Error response shape parity — wrong shape breaks the frontend silently (no type error, just runtime `ApiError` misparse).
-- TypeBox equivalent of `forbidNonWhitelisted` (reject unknown body fields).
+**Resolved unknowns (from the auth proof slice):** see step 2 notes above — error shape parity confirmed, `forbidNonWhitelisted` equivalent found (`normalize: false` + `additionalProperties: false`, not the schema flag alone).
+
+**Still open:**
 - Test runner: decision landed on Bun, so this needs `bun:test` — Jest under Bun is flaky. Not yet resolved; the existing Jest suite has zero coverage today (one placeholder test), so there's little to actually port.
+- `RolesGuard` equivalent (`.guard()`/derive-based role check) is designed conceptually but not yet built or tested — step 3 is where it actually gets exercised.
