@@ -49,12 +49,7 @@ export function BooksTab() {
   const error = queryError instanceof ApiError ? queryError.message : queryError ? 'Failed to load books' : null
 
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [saveError, setSaveError] = useState<string | null>(null)
   const [showAddForm, setShowAddForm] = useState(false)
-  const [addError, setAddError] = useState<string | null>(null)
-
-  const createMutation = useBooksControllerCreate()
-  const updateMutation = useBooksControllerUpdate()
 
   const editForm = useForm<BookFormValues>({
     resolver: zodResolver(bookSchema),
@@ -69,9 +64,26 @@ export function BooksTab() {
     queryClient.invalidateQueries({ queryKey: getBooksControllerFindAllQueryKey() })
   }
 
+  const createMutation = useBooksControllerCreate<unknown>({
+    mutation: {
+      onSuccess: () => {
+        addForm.reset(EMPTY_BOOK_FORM)
+        setShowAddForm(false)
+        invalidateBooks()
+      },
+    },
+  })
+  const updateMutation = useBooksControllerUpdate<unknown>({
+    mutation: {
+      onSuccess: () => {
+        setEditingId(null)
+        invalidateBooks()
+      },
+    },
+  })
+
   function startEdit(book: BookDto) {
     setEditingId(book.id)
-    setSaveError(null)
     editForm.reset({
       title: book.title,
       author: book.author,
@@ -80,32 +92,17 @@ export function BooksTab() {
     })
   }
 
-  async function onSave(bookId: string, values: BookFormValues) {
-    setSaveError(null)
-    try {
-      await updateMutation.mutateAsync({
-        id: bookId,
-        data: { title: values.title, author: values.author, isbn: values.isbn || undefined, copies: values.copies },
-      })
-      setEditingId(null)
-      invalidateBooks()
-    } catch (err) {
-      setSaveError(err instanceof ApiError ? err.message : 'Could not save book')
-    }
+  function onSave(bookId: string, values: BookFormValues) {
+    updateMutation.mutate({
+      id: bookId,
+      data: { title: values.title, author: values.author, isbn: values.isbn || undefined, copies: values.copies },
+    })
   }
 
-  async function onAdd(values: BookFormValues) {
-    setAddError(null)
-    try {
-      await createMutation.mutateAsync({
-        data: { title: values.title, author: values.author, isbn: values.isbn || undefined, copies: values.copies },
-      })
-      addForm.reset(EMPTY_BOOK_FORM)
-      setShowAddForm(false)
-      invalidateBooks()
-    } catch (err) {
-      setAddError(err instanceof ApiError ? err.message : 'Could not add book')
-    }
+  function onAdd(values: BookFormValues) {
+    createMutation.mutate({
+      data: { title: values.title, author: values.author, isbn: values.isbn || undefined, copies: values.copies },
+    })
   }
 
   return (
@@ -166,7 +163,11 @@ export function BooksTab() {
               <FieldError errors={[addForm.formState.errors.copies]} />
             </Field>
           </div>
-          {addError && <p className="text-sm text-red-400">{addError}</p>}
+          {createMutation.error ? (
+            <p className="text-sm text-red-400">
+              {createMutation.error instanceof ApiError ? createMutation.error.message : 'Could not add book'}
+            </p>
+          ) : null}
           <Button
             type="submit"
             disabled={createMutation.isPending}
@@ -237,7 +238,11 @@ export function BooksTab() {
                               <FieldError errors={[editForm.formState.errors.copies]} />
                             </Field>
                           </div>
-                          {saveError && <p className="text-sm text-red-400">{saveError}</p>}
+                          {updateMutation.error ? (
+                            <p className="text-sm text-red-400">
+                              {updateMutation.error instanceof ApiError ? updateMutation.error.message : 'Could not save book'}
+                            </p>
+                          ) : null}
                           <div className="flex gap-2">
                             <Button
                               type="button"

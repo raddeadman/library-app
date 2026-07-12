@@ -52,11 +52,11 @@ export function UsersTab() {
   const error = queryError instanceof ApiError ? queryError.message : queryError ? 'Failed to load users' : null
 
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [saveError, setSaveError] = useState<string | null>(null)
 
-  const updateMutation = useUsersControllerUpdate()
-  const changeRoleMutation = useUsersControllerChangeRole()
+  const updateMutation = useUsersControllerUpdate<unknown>()
+  const changeRoleMutation = useUsersControllerChangeRole<unknown>()
   const saving = updateMutation.isPending || changeRoleMutation.isPending
+  const saveError = updateMutation.error ?? changeRoleMutation.error
 
   const form = useForm<EditUserFormValues>({
     resolver: zodResolver(editUserSchema),
@@ -65,7 +65,6 @@ export function UsersTab() {
 
   function startEdit(user: UserDto) {
     setEditingId(user.id)
-    setSaveError(null)
     form.reset({
       name: user.name,
       email: user.email,
@@ -75,7 +74,6 @@ export function UsersTab() {
   }
 
   async function onSave(user: UserDto, values: EditUserFormValues) {
-    setSaveError(null)
     try {
       await updateMutation.mutateAsync({
         id: user.id,
@@ -87,8 +85,8 @@ export function UsersTab() {
       }
       setEditingId(null)
       queryClient.invalidateQueries({ queryKey: getUsersControllerFindAllQueryKey() })
-    } catch (err) {
-      setSaveError(err instanceof ApiError ? err.message : 'Could not save user')
+    } catch {
+      // updateMutation/changeRoleMutation already carry the failure in their `error` state
     }
   }
 
@@ -171,7 +169,11 @@ export function UsersTab() {
                         </Field>
                       </div>
 
-                      {saveError && <p className="text-sm text-red-400">{saveError}</p>}
+                      {saveError ? (
+                        <p className="text-sm text-red-400">
+                          {saveError instanceof ApiError ? saveError.message : 'Could not save user'}
+                        </p>
+                      ) : null}
 
                       <div className="flex gap-2">
                         <Button

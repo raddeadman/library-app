@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -21,22 +20,19 @@ interface LoginScreenProps {
 }
 
 export function LoginScreen({ onLogin }: LoginScreenProps) {
-  const [error, setError] = useState<string | null>(null)
-  const loginMutation = useAuthControllerLogin()
+  const loginMutation = useAuthControllerLogin<unknown>({
+    mutation: {
+      onSuccess: onLogin,
+    },
+  })
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { username: '', password: '' },
   })
 
-  async function onSubmit(values: LoginFormValues) {
-    setError(null)
-    try {
-      const result = await loginMutation.mutateAsync({ data: values })
-      onLogin(result)
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Login failed')
-    }
+  function onSubmit(values: LoginFormValues) {
+    loginMutation.mutate({ data: values })
   }
 
   return (
@@ -87,7 +83,11 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
               <FieldError errors={[form.formState.errors.password]} />
             </Field>
 
-            {error && <p className="text-sm text-red-400">{error}</p>}
+            {loginMutation.error ? (
+              <p className="text-sm text-red-400">
+                {loginMutation.error instanceof ApiError ? loginMutation.error.message : 'Login failed'}
+              </p>
+            ) : null}
 
             <Button
               type="submit"
