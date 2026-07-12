@@ -93,7 +93,7 @@ cd frontend && npm run lint && npx tsc -b --noEmit && npm run build   # frontend
 
 ## In progress: NestJS → Elysia migration
 
-Branches: `docs/elysia-migration-plan` (step 1), `feat/elysia-auth-module` stacked on it (step 2). Steps 1 and 2 of the ordering below are done; step 3 (users/books/borrowed) not started.
+Branches: `docs/elysia-migration-plan` (step 1), `feat/elysia-auth-module` (step 2), `feat/elysia-users-books-borrowed` (step 3). Steps 1–3 of the ordering below are done; step 4 (regenerate OpenAPI/Orval) not started.
 
 **Runtime decision: Bun (resolved).** Full switch, not Elysia-on-Node. Bun installed at `~/.bun/bin/bun` (not on `$PATH` by default in a fresh shell — `export PATH="$HOME/.bun/bin:$PATH"` or `source ~/.bashrc`). Elysia deps were added with `bun add`, which migrated to a `bun.lock` alongside the existing `package-lock.json` — both lockfiles coexist deliberately until step 5, when the Nest side (and `package-lock.json`) gets retired.
 
@@ -105,6 +105,15 @@ Branches: `docs/elysia-migration-plan` (step 1), `feat/elysia-auth-module` stack
 - Validation error messages needed a manual map from `error.all.map(e => e.summary)` in `.onError()` — the raw `ValidationError.message` is a multi-line JSON dump, not a clean string.
 
 Cookie/error shape parity confirmed correct by direct comparison against the Nest app's actual responses (not assumed): `Set-Cookie` attributes (`HttpOnly`, `SameSite=Lax`, `Max-Age`, no `Secure` outside prod) match, and error bodies are `{statusCode, message, error}` with `message` as a string or string array either way.
+
+**Step 3 done:** `src/elysia/{users,books,borrowed}/` plus two new shared files — `src/elysia/auth/current-user.ts` (the `authUser` `.derive()` extracted out of the auth module into its own plugin, marked `{ as: 'global' }`) and `src/elysia/auth/guard.ts` (`requireAuth`/`requireRoles`, plain functions called at the top of each protected handler — not an Elysia `.guard()` macro; simpler and fully typed at this scale, revisit if the route count grows). `errors.ts` gained `ForbiddenError`, `ResourceNotFoundError`, `BadRequestError` alongside `UnauthorizedError` — all handled generically by the existing `.onError()` since they share the `HttpError` base, no error-handling changes needed for this step.
+
+The riskiest assumption here — does a `.derive({ as: 'global' })` defined inside one plugin (`auth`) actually reach routes registered by completely separate plugins (`users`, `books`, `borrowed`) — is confirmed working: unauthenticated → `401`, wrong role → `403` with Nest's exact `"Requires one of the following roles: X, Y"` message, correct role → `200`, verified live across all three new modules, not just auth's own routes.
+
+Other things confirmed live, not assumed:
+- `t.Partial(createBookBodySchema)` **preserves** the base schema's `additionalProperties: false` — a real unknown going in, since TypeBox transform helpers don't always carry over object-level options.
+- `format: 'email'` and `format: 'uuid'` in TypeBox schemas **are** actually validated by Elysia (not just metadata) — confirmed by sending malformed values and getting `400`s back.
+- `t.Enum(RoleName)` correctly rejects out-of-range values, but the default validator's message for it is poor (`"Property 'role' should be one of: 'string', 'string', 'string'"` — doesn't list the actual values). Tried TypeBox's per-schema `error:` option to override it; it had no effect on the itemized `error.all[].summary` path my `.onError()` reads from. Left as `t.Enum(RoleName)` with the ugly default message — functionally correct (still a clean `400`), just a known cosmetic gap, not worth more time at this scale.
 
 **Concept mapping** (what replaces what):
 
@@ -123,12 +132,12 @@ Biggest cost isn't routes — it's re-deriving guard composition and matching th
 **Ordering:**
 1. ~~Parallel Elysia skeleton, new entrypoint, reuses `src/drizzle/schema.ts` untouched.~~ Done.
 2. ~~Port `auth` module as the proof slice — login/logout, JWT cookie, one guard equivalent.~~ Done.
-3. **Next up.** `users` → `books` → `borrowed`, in that dependency order (`borrowed` needs both `books` and `users`). The `RolesGuard` equivalent (not just `JwtAuthGuard`) gets its first real exercise here, since `auth` itself has no role-gated routes.
-4. Regenerate `docs/openapi.json` from Elysia's swagger plugin, regenerate the frontend's Orval client, diff against the current spec — frontend should need zero/minimal changes if shapes match.
+3. ~~`users` → `books` → `borrowed`, in that dependency order.~~ Done.
+4. **Next up.** Regenerate `docs/openapi.json` from Elysia's swagger plugin, regenerate the frontend's Orval client, diff against the current spec — frontend should need zero/minimal changes if shapes match. Elysia's swagger plugin infers schemas from the TypeBox `t.Object(...)`s already written for steps 2–3, so this should mostly be "run it and see," not new schema-writing work.
 5. Swap `start:dev`/`start:prod` scripts over, retire the Nest dependencies (and `package-lock.json`), update this file.
 
-**Resolved unknowns (from the auth proof slice):** see step 2 notes above — error shape parity confirmed, `forbidNonWhitelisted` equivalent found (`normalize: false` + `additionalProperties: false`, not the schema flag alone).
+**Resolved unknowns:** error shape parity confirmed (step 2), `forbidNonWhitelisted` equivalent found (step 2), global `.derive()` propagation across independently-mounted plugins confirmed (step 3), `RolesGuard` equivalent built and tested against real role combinations (step 3).
 
 **Still open:**
 - Test runner: decision landed on Bun, so this needs `bun:test` — Jest under Bun is flaky. Not yet resolved; the existing Jest suite has zero coverage today (one placeholder test), so there's little to actually port.
-- `RolesGuard` equivalent (`.guard()`/derive-based role check) is designed conceptually but not yet built or tested — step 3 is where it actually gets exercised.
+- Whether the Elysia swagger plugin's generated spec is close enough to the Nest one for Orval to produce a compatible client without frontend changes — genuinely unknown until step 4 is attempted.

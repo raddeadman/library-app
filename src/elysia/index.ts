@@ -1,9 +1,12 @@
 import { swagger } from '@elysiajs/swagger';
 import { Elysia } from 'elysia';
 import { authModule } from './auth';
+import { booksModule } from './books';
+import { borrowedModule } from './borrowed';
 import { db } from './db';
 import { roles } from '../drizzle/schema';
 import { HttpError } from './errors';
+import { usersModule } from './users';
 
 const PORT = Number(process.env.ELYSIA_PORT ?? 3212);
 
@@ -45,6 +48,9 @@ export const app = new Elysia({ normalize: false })
     return { connected: true, roles: rows.map((r) => r.name) };
   })
   .use(authModule)
+  .use(usersModule)
+  .use(booksModule)
+  .use(borrowedModule)
   .listen(PORT);
 
 console.log(
