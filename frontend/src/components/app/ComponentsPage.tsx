@@ -81,9 +81,7 @@ export function ComponentsPage() {
   const [selectedBook, setSelectedBook] = useState(BOOK_OPTIONS[0])
 
   return (
-    <div className="relative flex min-h-full flex-col overflow-hidden bg-[#241a10]">
-      <div aria-hidden className="tablet-texture pointer-events-none absolute inset-0" />
-
+    <div className="relative flex min-h-full flex-col overflow-hidden bg-black">
       <div className="relative z-10 mx-auto w-full max-w-3xl px-6 pt-10 pb-24 sm:pt-14">
         <Link
           to="/"
@@ -341,7 +339,7 @@ export function ComponentsPage() {
                   </SidebarGroup>
                 </SidebarContent>
               </Sidebar>
-              <SidebarInset className="flex items-center justify-center bg-[#241a10] text-sm text-stone-500">
+              <SidebarInset className="flex items-center justify-center bg-black text-sm text-stone-500">
                 Page content
               </SidebarInset>
             </SidebarProvider>
