@@ -7,8 +7,8 @@ import { CalendarPage } from '@/components/app/CalendarPage'
 import { StatsPage } from '@/components/app/StatsPage'
 import { ComponentsPage } from '@/components/app/ComponentsPage'
 import { LoginScreen } from '@/components/app/LoginScreen'
-import { useAuthControllerLogout } from '@/lib/api/generated/auth/auth'
-import type { LoginResponseDto } from '@/lib/api/generated/models'
+import { useAuthControllerLogout, useAuthControllerMe } from '@/lib/api/generated/auth/auth'
+import type { AuthenticatedUserDto, LoginResponseDto } from '@/lib/api/generated/models'
 
 const SESSION_STORAGE_KEY = 'rbac-app-session'
 
@@ -44,7 +44,23 @@ function App() {
     return () => window.removeEventListener('auth:unauthorized', clearSession)
   }, [])
 
+  // No stored session? The httpOnly cookie may still be valid (cleared
+  // localStorage, a new device, or a headless browser driven purely by
+  // cookies — e.g. boneyard's capture browser) — recover it via the
+  // cookie-authenticated /auth/me before falling back to the login screen.
+  const meQuery = useAuthControllerMe<AuthenticatedUserDto, unknown>({
+    query: { enabled: !session, retry: false },
+  })
+
+  useEffect(() => {
+    if (!meQuery.data) return
+    const result: LoginResponseDto = { user: meQuery.data }
+    localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(result))
+    setSession(result)
+  }, [meQuery.data])
+
   if (!session) {
+    if (meQuery.isPending) return null
     return <LoginScreen onLogin={handleLogin} />
   }
 
