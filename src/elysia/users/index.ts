@@ -3,22 +3,21 @@ import { RoleName } from '../../drizzle/schema';
 import { currentUserPlugin } from '../auth/current-user';
 import { requireRoles } from '../auth/guard';
 import * as usersService from './service';
-import {
-  borrowerSchema,
-  changeRoleBodySchema,
-  updateUserBodySchema,
-  userSchema,
-} from './schemas';
+import { usersModels } from './schemas';
 
 export const usersModule = new Elysia({ prefix: '/users', tags: ['users'] })
   .use(currentUserPlugin)
+  .use(usersModels)
   .get(
     '/borrowers',
     ({ authUser }) => {
       requireRoles(authUser, RoleName.ADMIN, RoleName.LIBRARIAN);
       return usersService.findBorrowers();
     },
-    { response: t.Array(borrowerSchema) },
+    {
+      response: t.Array(t.Ref('BorrowerDto')),
+      detail: { operationId: 'usersControllerFindBorrowers' },
+    },
   )
   .get(
     '/',
@@ -26,7 +25,10 @@ export const usersModule = new Elysia({ prefix: '/users', tags: ['users'] })
       requireRoles(authUser, RoleName.ADMIN);
       return usersService.findAllUsers();
     },
-    { response: t.Array(userSchema) },
+    {
+      response: t.Array(t.Ref('UserDto')),
+      detail: { operationId: 'usersControllerFindAll' },
+    },
   )
   .patch(
     '/:id',
@@ -34,7 +36,11 @@ export const usersModule = new Elysia({ prefix: '/users', tags: ['users'] })
       requireRoles(authUser, RoleName.ADMIN);
       return usersService.updateUser(params.id, body);
     },
-    { body: updateUserBodySchema, response: userSchema },
+    {
+      body: 'UpdateUserDto',
+      response: 'UserDto',
+      detail: { operationId: 'usersControllerUpdate' },
+    },
   )
   .patch(
     '/:id/role',
@@ -42,5 +48,9 @@ export const usersModule = new Elysia({ prefix: '/users', tags: ['users'] })
       const currentUser = requireRoles(authUser, RoleName.ADMIN);
       return usersService.changeUserRole(params.id, body.role, currentUser.id);
     },
-    { body: changeRoleBodySchema, response: userSchema },
+    {
+      body: 'ChangeRoleDto',
+      response: 'UserDto',
+      detail: { operationId: 'usersControllerChangeRole' },
+    },
   );

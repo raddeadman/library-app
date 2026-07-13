@@ -7,12 +7,7 @@ import { db } from '../db';
 import { UnauthorizedError } from '../errors';
 import { ACCESS_TOKEN_COOKIE, currentUserPlugin } from './current-user';
 import { requireAuth } from './guard';
-import {
-  loginBodySchema,
-  loginResponseSchema,
-  meResponseSchema,
-  successResponseSchema,
-} from './schemas';
+import { authModels } from './schemas';
 
 function cookieMaxAgeSeconds() {
   const expiresIn = process.env.JWT_EXPIRES_IN ?? '1d';
@@ -21,6 +16,7 @@ function cookieMaxAgeSeconds() {
 
 export const authModule = new Elysia({ prefix: '/auth', tags: ['auth'] })
   .use(currentUserPlugin)
+  .use(authModels)
   .post(
     '/login',
     async ({ body, jwt, cookie }) => {
@@ -61,7 +57,11 @@ export const authModule = new Elysia({ prefix: '/auth', tags: ['auth'] })
         },
       };
     },
-    { body: loginBodySchema, response: loginResponseSchema },
+    {
+      body: 'LoginDto',
+      response: 'LoginResponseDto',
+      detail: { operationId: 'authControllerLogin' },
+    },
   )
   .post(
     '/logout',
@@ -69,8 +69,12 @@ export const authModule = new Elysia({ prefix: '/auth', tags: ['auth'] })
       cookie[ACCESS_TOKEN_COOKIE]?.remove();
       return { success: true };
     },
-    { response: successResponseSchema },
+    {
+      response: 'SuccessResponseDto',
+      detail: { operationId: 'authControllerLogout' },
+    },
   )
   .get('/me', ({ authUser }) => requireAuth(authUser), {
-    response: meResponseSchema,
+    response: 'AuthenticatedUserDto',
+    detail: { operationId: 'authControllerMe' },
   });

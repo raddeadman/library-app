@@ -3,27 +3,27 @@ import { RoleName } from '../../drizzle/schema';
 import { currentUserPlugin } from '../auth/current-user';
 import { requireRoles } from '../auth/guard';
 import * as booksService from './service';
-import {
-  bookAvailabilitySchema,
-  bookSchema,
-  createBookBodySchema,
-  findAllQuerySchema,
-  updateBookBodySchema,
-} from './schemas';
+import { booksModels, findAllQuerySchema } from './schemas';
 
 export const booksModule = new Elysia({ prefix: '/books', tags: ['books'] })
   .use(currentUserPlugin)
+  .use(booksModels)
   .get('/', ({ query }) => booksService.findAllBooks(query.search), {
     query: findAllQuerySchema,
-    response: t.Array(bookSchema),
+    response: t.Array(t.Ref('BookDto')),
+    detail: { operationId: 'booksControllerFindAll' },
   })
   .get(
     '/isbn/:isbn',
     ({ params }) => booksService.findBookAvailability(params.isbn),
-    { response: bookAvailabilitySchema },
+    {
+      response: 'BookAvailabilityDto',
+      detail: { operationId: 'booksControllerFindByIsbn' },
+    },
   )
   .get('/:id', ({ params }) => booksService.findBookOrThrow(params.id), {
-    response: bookSchema,
+    response: 'BookDto',
+    detail: { operationId: 'booksControllerFindOne' },
   })
   .post(
     '/',
@@ -31,7 +31,11 @@ export const booksModule = new Elysia({ prefix: '/books', tags: ['books'] })
       requireRoles(authUser, RoleName.ADMIN, RoleName.LIBRARIAN);
       return booksService.createBook(body);
     },
-    { body: createBookBodySchema, response: bookSchema },
+    {
+      body: 'CreateBookDto',
+      response: 'BookDto',
+      detail: { operationId: 'booksControllerCreate' },
+    },
   )
   .patch(
     '/:id',
@@ -39,7 +43,11 @@ export const booksModule = new Elysia({ prefix: '/books', tags: ['books'] })
       requireRoles(authUser, RoleName.ADMIN, RoleName.LIBRARIAN);
       return booksService.updateBook(params.id, body);
     },
-    { body: updateBookBodySchema, response: bookSchema },
+    {
+      body: 'UpdateBookDto',
+      response: 'BookDto',
+      detail: { operationId: 'booksControllerUpdate' },
+    },
   )
   .delete(
     '/:id',
@@ -47,5 +55,8 @@ export const booksModule = new Elysia({ prefix: '/books', tags: ['books'] })
       requireRoles(authUser, RoleName.ADMIN, RoleName.LIBRARIAN);
       return booksService.deleteBook(params.id);
     },
-    { response: t.Void() },
+    {
+      response: t.Void(),
+      detail: { operationId: 'booksControllerRemove' },
+    },
   );
