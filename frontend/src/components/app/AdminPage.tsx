@@ -1,57 +1,97 @@
 import { useState } from 'react'
+import { BarChart3, BookOpen, ChevronLeft, Users as UsersIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
 import { BooksTab } from '@/components/app/admin/BooksTab'
 import { UsersTab } from '@/components/app/admin/UsersTab'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+} from '@/components/ui/sidebar'
+
+const SECTIONS = [
+  { key: 'users', label: 'Users', icon: UsersIcon },
+  { key: 'books', label: 'Books', icon: BookOpen },
+] as const
+
+type SectionKey = (typeof SECTIONS)[number]['key']
 
 export function AdminPage() {
-  const [tab, setTab] = useState<'users' | 'books'>('users')
+  const [tab, setTab] = useState<SectionKey>('users')
 
   return (
-    <div className="relative flex min-h-full flex-col overflow-hidden bg-[#241a10]">
-      <div
-        aria-hidden
-        className="tablet-texture pointer-events-none absolute inset-0"
-      />
+    <div className="relative min-h-full bg-[#241a10]">
+      <div aria-hidden className="tablet-texture pointer-events-none fixed inset-0" />
 
-      <div className="relative z-10 mx-auto w-full max-w-3xl px-6 pt-10 pb-24 sm:pt-14">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-400 transition hover:text-white"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="m15 18-6-6 6-6" />
-          </svg>
-          Back to the reading room
-        </Link>
+      <SidebarProvider className="relative z-10 min-h-full items-stretch bg-transparent text-stone-100">
+        <Sidebar className="border-amber-100/10 bg-[#1c130c] text-stone-100" collapsible="icon">
+          <SidebarHeader>
+            <Link
+              to="/"
+              className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-stone-400 transition hover:bg-amber-50/5 hover:text-white"
+            >
+              <ChevronLeft className="size-4" />
+              <span className="group-data-[collapsible=icon]:hidden">Reading room</span>
+            </Link>
+          </SidebarHeader>
+          <SidebarContent>
+            <SidebarGroup>
+              <SidebarGroupLabel className="text-stone-500">Manage</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {SECTIONS.map(({ key, label, icon: Icon }) => (
+                    <SidebarMenuItem key={key}>
+                      <SidebarMenuButton
+                        isActive={tab === key}
+                        tooltip={label}
+                        onClick={() => setTab(key)}
+                        className="data-active:bg-red-800 data-active:font-medium data-active:text-white data-active:hover:bg-red-800"
+                      >
+                        <Icon className="size-4" />
+                        <span>{label}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
 
-        <h1 className="font-display mt-6 bg-gradient-to-b from-amber-100 to-amber-200/70 bg-clip-text text-3xl font-bold tracking-tight text-transparent sm:text-4xl">
-          Administration
-        </h1>
+            <SidebarGroup>
+              <SidebarGroupLabel className="text-stone-500">Insights</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton tooltip="Stats" render={<Link to="/stats" />}>
+                      <BarChart3 className="size-4" />
+                      <span>Stats</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </SidebarContent>
+        </Sidebar>
 
-        <div className="mt-6 flex gap-2">
-          <Button
-            type="button"
-            onClick={() => setTab('users')}
-            className={`h-auto rounded-full px-4 py-1.5 text-sm font-medium ${
-              tab === 'users' ? 'bg-red-800 text-white hover:bg-red-800' : 'bg-amber-50/5 text-stone-400 hover:bg-amber-50/10'
-            }`}
-          >
-            Users
-          </Button>
-          <Button
-            type="button"
-            onClick={() => setTab('books')}
-            className={`h-auto rounded-full px-4 py-1.5 text-sm font-medium ${
-              tab === 'books' ? 'bg-red-800 text-white hover:bg-red-800' : 'bg-amber-50/5 text-stone-400 hover:bg-amber-50/10'
-            }`}
-          >
-            Books
-          </Button>
-        </div>
+        <SidebarInset className="bg-transparent">
+          <header className="flex items-center gap-3 px-6 pt-10 sm:pt-14">
+            <SidebarTrigger className="text-stone-400 hover:bg-amber-50/10 hover:text-white" />
+            <h1 className="font-display bg-gradient-to-b from-amber-100 to-amber-200/70 bg-clip-text text-3xl font-bold tracking-tight text-transparent sm:text-4xl">
+              Administration
+            </h1>
+          </header>
 
-        <div className="mt-8">{tab === 'users' ? <UsersTab /> : <BooksTab />}</div>
-      </div>
+          <div className="px-6 pt-8 pb-24">{tab === 'users' ? <UsersTab /> : <BooksTab />}</div>
+        </SidebarInset>
+      </SidebarProvider>
     </div>
   )
 }
