@@ -111,6 +111,18 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
             Administration
           </Link>
         )}
+        {isAdmin && (
+          <Link
+            to="/components"
+            className={buttonVariants({
+              variant: 'outline',
+              className:
+                'h-auto rounded-full border-amber-100/10 bg-amber-50/5 px-3 py-1.5 font-medium text-stone-200 hover:bg-amber-50/10 hover:text-white',
+            })}
+          >
+            Components
+          </Link>
+        )}
         <span>
           Signed in as <span className="text-white">{session.user.name}</span>{' '}
           <span className="text-stone-400">({session.user.roles.join(', ')})</span>
