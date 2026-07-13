@@ -1,18 +1,25 @@
+import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { CalendarIcon, Check, ChevronsUpDown } from 'lucide-react'
 import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
+import { Calendar } from '@/components/ui/calendar'
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Progress } from '@/components/ui/progress'
+import { cn } from '@/lib/utils'
 import { coverUrl } from '@/data/books'
+import { addDays, diffInDays, startOfDay } from '@/lib/date'
 import { useBooksControllerFindByIsbn } from '@/lib/api/generated/books/books'
 import { useBorrowedControllerLend } from '@/lib/api/generated/borrowed/borrowed'
 import type { BookAvailabilityDto, BookDto } from '@/lib/api/generated/models'
@@ -21,10 +28,12 @@ import { ApiError } from '@/lib/custom-fetch'
 
 const lendSchema = z.object({
   userId: z.string().min(1, 'Select a borrower'),
-  borrowPeriod: z.number().int().min(1, 'Must be at least 1 day'),
+  dueDate: z.date(),
 })
 
 type LendFormValues = z.infer<typeof lendSchema>
+
+const DEFAULT_LOAN_DAYS = 14
 
 export type CatalogBook = BookDto & { isbn: string }
 
@@ -36,6 +45,8 @@ interface BookDetailModalProps {
 
 export function BookDetailModal({ book, onClose, session }: BookDetailModalProps) {
   const canLend = session.roles.includes('LIBRARIAN') || session.roles.includes('ADMIN')
+  const [borrowerOpen, setBorrowerOpen] = useState(false)
+  const [dueDateOpen, setDueDateOpen] = useState(false)
 
   const {
     data: status,
@@ -50,7 +61,7 @@ export function BookDetailModal({ book, onClose, session }: BookDetailModalProps
   const lendMutation = useBorrowedControllerLend<unknown>({
     mutation: {
       onSuccess: () => {
-        form.reset({ userId: '', borrowPeriod: 14 })
+        form.reset({ userId: '', dueDate: addDays(new Date(), DEFAULT_LOAN_DAYS) })
         refetchStatus()
       },
     },
@@ -58,13 +69,14 @@ export function BookDetailModal({ book, onClose, session }: BookDetailModalProps
 
   const form = useForm<LendFormValues>({
     resolver: zodResolver(lendSchema),
-    defaultValues: { userId: '', borrowPeriod: 14 },
+    defaultValues: { userId: '', dueDate: addDays(new Date(), DEFAULT_LOAN_DAYS) },
   })
 
   function onLend(values: LendFormValues) {
     if (!status) return
+    const borrowPeriod = Math.max(1, diffInDays(new Date(), values.dueDate))
     lendMutation.mutate({
-      data: { bookId: status.id, userId: values.userId, borrowPeriod: values.borrowPeriod },
+      data: { bookId: status.id, userId: values.userId, borrowPeriod },
     })
   }
 
@@ -101,17 +113,24 @@ export function BookDetailModal({ book, onClose, session }: BookDetailModalProps
           {loadingStatus && <p className="text-sm text-stone-400">Checking availability…</p>}
           {statusError && <p className="text-sm text-red-400">{statusError}</p>}
           {status && !loadingStatus && (
-            <p className="text-sm">
-              {status.availableCopies > 0 ? (
-                <span className="font-medium text-emerald-400">
-                  {status.availableCopies} of {status.copies} {status.copies === 1 ? 'copy' : 'copies'} available
-                </span>
-              ) : (
-                <span className="font-medium text-amber-400">
-                  All {status.copies} {status.copies === 1 ? 'copy is' : 'copies are'} currently borrowed
-                </span>
-              )}
-            </p>
+            <div className="space-y-2">
+              <p className="text-sm">
+                {status.availableCopies > 0 ? (
+                  <span className="font-medium text-emerald-400">
+                    {status.availableCopies} of {status.copies} {status.copies === 1 ? 'copy' : 'copies'} available
+                  </span>
+                ) : (
+                  <span className="font-medium text-amber-400">
+                    All {status.copies} {status.copies === 1 ? 'copy is' : 'copies are'} currently borrowed
+                  </span>
+                )}
+              </p>
+              <Progress
+                value={(status.availableCopies / status.copies) * 100}
+                aria-label="Copies available"
+                className="[&_[data-slot=progress-track]]:bg-amber-50/10 [&_[data-slot=progress-indicator]]:bg-red-700"
+              />
+            </div>
           )}
           {lendMutation.isSuccess && <p className="mt-2 text-sm text-emerald-400">Lent successfully.</p>}
           {lendMutation.error ? (
@@ -136,39 +155,102 @@ export function BookDetailModal({ book, onClose, session }: BookDetailModalProps
               <Controller
                 control={form.control}
                 name="userId"
-                render={({ field }) => (
-                  <Select value={field.value} onValueChange={(value) => field.onChange(value ?? '')}>
-                    <SelectTrigger
-                      id="borrower"
-                      className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60 [&_svg]:text-stone-400"
-                    >
-                      <SelectValue placeholder={borrowers.length ? 'Select a user…' : 'No borrowers found'} />
-                    </SelectTrigger>
-                    <SelectContent className="border-amber-100/10 bg-[#1c130c] text-stone-100">
-                      {borrowers.map((b) => (
-                        <SelectItem key={b.id} value={b.id}>
-                          {b.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
+                render={({ field }) => {
+                  const selected = borrowers.find((b) => b.id === field.value)
+                  return (
+                    <Popover open={borrowerOpen} onOpenChange={setBorrowerOpen}>
+                      <PopoverTrigger
+                        render={
+                          <Button
+                            id="borrower"
+                            type="button"
+                            variant="outline"
+                            className="h-auto w-full justify-between border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm font-normal text-stone-100 hover:bg-amber-50/10"
+                          />
+                        }
+                      >
+                        {selected ? selected.name : borrowers.length ? 'Select a user…' : 'No borrowers found'}
+                        <ChevronsUpDown className="size-4 text-stone-400" />
+                      </PopoverTrigger>
+                      <PopoverContent
+                        align="start"
+                        className="w-72 border-amber-100/10 bg-[#1c130c] p-0 text-stone-100"
+                      >
+                        <Command className="bg-transparent">
+                          <CommandInput placeholder="Search borrowers…" className="text-stone-100" />
+                          <CommandList>
+                            <CommandEmpty className="py-4 text-sm text-stone-500">No borrower found.</CommandEmpty>
+                            <CommandGroup>
+                              {borrowers.map((b) => (
+                                <CommandItem
+                                  key={b.id}
+                                  value={b.name}
+                                  onSelect={() => {
+                                    field.onChange(b.id)
+                                    setBorrowerOpen(false)
+                                  }}
+                                  className="text-stone-100 aria-selected:bg-amber-50/10"
+                                >
+                                  <Check
+                                    className={cn('size-4', field.value === b.id ? 'opacity-100' : 'opacity-0')}
+                                  />
+                                  {b.name}
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
+                  )
+                }}
               />
               <FieldError errors={[form.formState.errors.userId]} />
             </Field>
 
             <Field>
-              <FieldLabel className="text-xs text-stone-400" htmlFor="period">
-                Borrow period (days)
+              <FieldLabel className="text-xs text-stone-400" htmlFor="due-date">
+                Due date
               </FieldLabel>
-              <Input
-                id="period"
-                type="number"
-                min={1}
-                {...form.register('borrowPeriod', { valueAsNumber: true })}
-                className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
+              <Controller
+                control={form.control}
+                name="dueDate"
+                render={({ field }) => (
+                  <Popover open={dueDateOpen} onOpenChange={setDueDateOpen}>
+                    <PopoverTrigger
+                      render={
+                        <Button
+                          id="due-date"
+                          type="button"
+                          variant="outline"
+                          className="h-auto w-full justify-start gap-2 border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm font-normal text-stone-100 hover:bg-amber-50/10"
+                        />
+                      }
+                    >
+                      <CalendarIcon className="size-4 text-stone-400" />
+                      {field.value.toLocaleDateString(undefined, {
+                        weekday: 'short',
+                        month: 'short',
+                        day: 'numeric',
+                      })}
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-auto border-amber-100/10 bg-[#1c130c] p-0">
+                      <Calendar
+                        mode="single"
+                        selected={field.value}
+                        onSelect={(date) => {
+                          if (!date) return
+                          field.onChange(date)
+                          setDueDateOpen(false)
+                        }}
+                        disabled={{ before: addDays(startOfDay(new Date()), 1) }}
+                        autoFocus
+                      />
+                    </PopoverContent>
+                  </Popover>
+                )}
               />
-              <FieldError errors={[form.formState.errors.borrowPeriod]} />
+              <FieldError errors={[form.formState.errors.dueDate]} />
             </Field>
 
             <Button
