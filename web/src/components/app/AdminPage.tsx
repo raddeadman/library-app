@@ -1,6 +1,5 @@
-import { useState } from 'react'
 import { BarChart3, BookOpen, ChevronLeft, Users as UsersIcon } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { BooksTab } from '@/components/app/admin/BooksTab'
 import { UsersTab } from '@/components/app/admin/UsersTab'
 import {
@@ -25,8 +24,18 @@ const SECTIONS = [
 
 type SectionKey = (typeof SECTIONS)[number]['key']
 
+function isSectionKey(value: string | null): value is SectionKey {
+  return SECTIONS.some((s) => s.key === value)
+}
+
 export function AdminPage() {
-  const [tab, setTab] = useState<SectionKey>('users')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requestedTab = searchParams.get('tab')
+  const tab: SectionKey = isSectionKey(requestedTab) ? requestedTab : 'users'
+
+  function setTab(next: SectionKey) {
+    setSearchParams({ tab: next })
+  }
 
   return (
     <div className="relative min-h-full bg-[#241a10]">
