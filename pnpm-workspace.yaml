@@ -1,0 +1,6 @@
+packages:
+  - api
+  - web
+allowBuilds:
+  bcrypt: true
+  esbuild: true

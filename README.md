@@ -12,32 +12,35 @@ Bun + Elysia + Drizzle RBAC demo: JWT auth, roles (ADMIN / LIBRARIAN / USER), bo
 
 ## Setup
 
-### Backend
+pnpm workspace: backend in `api/`, frontend in `web/`, one `pnpm install` at the root for both.
 
 ```bash
 # Bun must be on $PATH: export PATH="$HOME/.bun/bin:$PATH"
-bun install
-cp .env.example .env
-# start a Postgres instance and point DATABASE_URL in .env at it (or: docker compose up -d)
-npm run db:migrate
-npm run db:seed
-npm run start:dev
+pnpm install
 ```
 
-Runs on `http://localhost:3211` (`PORT` in `.env`). Swagger docs at `/docs` (dev only).
+### Backend
 
-Env vars (`.env`, see `.env.example`): `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `PORT`, `CORS_ORIGIN` (must include the frontend's origin — defaults to `http://localhost:5173`), `NODE_ENV`.
+```bash
+cp api/.env.example api/.env
+# start a Postgres instance and point DATABASE_URL in api/.env at it (or: docker compose up -d)
+pnpm -F api db:migrate
+pnpm -F api db:seed
+pnpm -F api start:dev
+```
+
+Runs on `http://localhost:3211` (`PORT` in `api/.env`). Swagger docs at `/docs` (dev only).
+
+Env vars (`api/.env`, see `api/.env.example`): `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `PORT`, `CORS_ORIGIN` (must include the frontend's origin — defaults to `http://localhost:5173`), `NODE_ENV`.
 
 ### Frontend
 
 ```bash
-cd frontend
-npm install
-cp .env.example .env
-npm run dev
+cp web/.env.example web/.env
+pnpm -F web dev
 ```
 
-Runs on `http://localhost:5173`. Env var (`frontend/.env`, see `frontend/.env.example`): `VITE_API_BASE_URL` — must point at the running backend (default `http://localhost:3211`).
+Runs on `http://localhost:5173`. Env var (`web/.env`, see `web/.env.example`): `VITE_API_BASE_URL` — must point at the running backend (default `http://localhost:3211`).
 
 ### Running both together
 
