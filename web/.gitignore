@@ -13,7 +13,7 @@ dist-ssr
 *.local
 .env
 
-# Orval codegen output — regenerated from ../docs/openapi.json via `npx orval`
+# Orval codegen output — regenerated from ../api/docs/openapi.json via `npx orval`
 src/lib/api/generated/
 
 # Editor directories and files

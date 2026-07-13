@@ -2,7 +2,7 @@ import { defineConfig } from 'orval'
 
 export default defineConfig({
   api: {
-    input: '../docs/openapi.json',
+    input: '../api/docs/openapi.json',
     output: {
       mode: 'tags-split',
       target: 'src/lib/api/generated',

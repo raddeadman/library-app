@@ -42,7 +42,7 @@ async function upsertUser(
   return user;
 }
 
-// Mirrors frontend/src/data/books.ts — the ISBN catalog behind the circular gallery.
+// Mirrors web/src/data/books.ts — the ISBN catalog behind the circular gallery.
 const CATALOG: { isbn: string; title: string; author: string }[] = [
   { isbn: '9789999589604', title: 'To Kill a Mockingbird', author: 'Harper Lee' },
   { isbn: '9781405862417', title: '1984', author: 'George Orwell' },
