@@ -20,10 +20,10 @@ export function ReturnBookButton() {
   const [open, setOpen] = useState(false)
   const queryClient = useQueryClient()
 
-  const { data: allBorrows = [], isLoading: loading } = useBorrowedControllerFindMine({
+  const { data, isLoading: loading } = useBorrowedControllerFindMine(undefined, {
     query: { enabled: open },
   })
-  const borrows = allBorrows.filter((b) => !b.returnedAt)
+  const borrows = (data?.items ?? []).filter((b) => !b.returnedAt)
   const returnMutation = useBorrowedControllerReturnBook<unknown>({
     mutation: {
       onSuccess: () => {

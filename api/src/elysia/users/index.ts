@@ -3,7 +3,7 @@ import { RoleName } from '../../drizzle/schema';
 import { currentUserPlugin } from '../auth/current-user';
 import { requireRoles } from '../auth/guard';
 import * as usersService from './service';
-import { usersModels } from './schemas';
+import { userListQuerySchema, usersModels } from './schemas';
 
 export const usersModule = new Elysia({ prefix: '/users', tags: ['users'] })
   .use(currentUserPlugin)
@@ -21,12 +21,13 @@ export const usersModule = new Elysia({ prefix: '/users', tags: ['users'] })
   )
   .get(
     '/',
-    ({ authUser }) => {
+    ({ query, authUser }) => {
       requireRoles(authUser, RoleName.ADMIN);
-      return usersService.findAllUsers();
+      return usersService.findAllUsers(query.pageSize, query.cursor);
     },
     {
-      response: t.Array(t.Ref('UserDto')),
+      query: userListQuerySchema,
+      response: 'UserPageDto',
       detail: { operationId: 'usersControllerFindAll' },
     },
   )

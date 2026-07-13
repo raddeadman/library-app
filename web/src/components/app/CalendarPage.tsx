@@ -24,10 +24,11 @@ const OVERDUE_MODIFIER_CLASS =
 
 export function CalendarPage() {
   const {
-    data: borrows = [],
+    data,
     isLoading: loading,
     error: queryError,
-  } = useBorrowedControllerFindAll<BorrowedRecordDto[], unknown>()
+  } = useBorrowedControllerFindAll()
+  const borrows = data?.items ?? []
   const error = queryError instanceof ApiError ? queryError.message : queryError ? 'Failed to load borrow list' : null
 
   const today = useMemo(() => startOfDay(new Date()), [])

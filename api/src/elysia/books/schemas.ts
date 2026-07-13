@@ -1,4 +1,5 @@
 import { Elysia, t } from 'elysia';
+import { paginatedResponseSchema, paginationQuerySchema } from '../pagination';
 
 export const createBookBodySchema = t.Object(
   {
@@ -12,9 +13,10 @@ export const createBookBodySchema = t.Object(
 
 export const updateBookBodySchema = t.Partial(createBookBodySchema);
 
-export const findAllQuerySchema = t.Object({
-  search: t.Optional(t.String()),
-});
+export const findAllQuerySchema = t.Composite([
+  t.Object({ search: t.Optional(t.String()) }),
+  paginationQuerySchema,
+]);
 
 export const bookSchema = t.Object({
   id: t.String({ format: 'uuid' }),
@@ -36,8 +38,11 @@ export const bookAvailabilitySchema = t.Object({
   availableCopies: t.Integer(),
 });
 
+export const bookPageSchema = paginatedResponseSchema(bookSchema);
+
 export const booksModels = new Elysia().model({
   BookDto: bookSchema,
+  BookPageDto: bookPageSchema,
   BookAvailabilityDto: bookAvailabilitySchema,
   CreateBookDto: createBookBodySchema,
   UpdateBookDto: updateBookBodySchema,

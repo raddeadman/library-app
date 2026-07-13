@@ -6,6 +6,12 @@ import {
   ForbiddenError,
   ResourceNotFoundError,
 } from '../errors';
+import {
+  buildPage,
+  cursorCondition,
+  decodeCursor,
+  resolvePageSize,
+} from '../pagination';
 
 interface BorrowedRow {
   id: string;
@@ -58,21 +64,48 @@ async function fetchBorrowedWithBookAndUser(id: string) {
   });
 }
 
-export async function findAllBorrowed() {
+export async function findAllBorrowed(pageSize?: number, cursor?: string) {
+  const size = resolvePageSize(pageSize);
+  const decoded = cursor ? decodeCursor(cursor) : undefined;
   const rows = await db.query.borrowed.findMany({
+    where: cursorCondition(borrowed.dateBorrowed, borrowed.id, decoded, 'desc'),
     with: { book: true, user: true },
-    orderBy: [desc(borrowed.dateBorrowed)],
+    orderBy: [desc(borrowed.dateBorrowed), desc(borrowed.id)],
+    limit: size + 1,
   });
-  return rows.map(toBorrowedRecordDto);
+  const { items, nextCursor } = buildPage(rows, size, (r) => ({
+    ts: r.dateBorrowed,
+    id: r.id,
+  }));
+  return { items: items.map(toBorrowedRecordDto), nextCursor };
 }
 
-export async function findMyBorrowed(userId: string) {
+export async function findMyBorrowed(
+  userId: string,
+  pageSize?: number,
+  cursor?: string,
+) {
+  const size = resolvePageSize(pageSize);
+  const decoded = cursor ? decodeCursor(cursor) : undefined;
+  const paged = cursorCondition(
+    borrowed.dateBorrowed,
+    borrowed.id,
+    decoded,
+    'desc',
+  );
   const rows = await db.query.borrowed.findMany({
-    where: eq(borrowed.userId, userId),
+    where: paged
+      ? and(eq(borrowed.userId, userId), paged)
+      : eq(borrowed.userId, userId),
     with: { book: true },
-    orderBy: [desc(borrowed.dateBorrowed)],
+    orderBy: [desc(borrowed.dateBorrowed), desc(borrowed.id)],
+    limit: size + 1,
   });
-  return rows.map(toBorrowedRecordDto);
+  const { items, nextCursor } = buildPage(rows, size, (r) => ({
+    ts: r.dateBorrowed,
+    id: r.id,
+  }));
+  return { items: items.map(toBorrowedRecordDto), nextCursor };
 }
 
 export async function lendBook(dto: {
@@ -80,35 +113,39 @@ export async function lendBook(dto: {
   userId: string;
   borrowPeriod: number;
 }) {
-  const book = await db.query.books.findFirst({
-    where: eq(books.id, dto.bookId),
+  return db.transaction(async (tx) => {
+    // Book row lock and user existence run on separate connections (tx vs. pool) — genuinely
+    // concurrent, not just pipelined. The lock is what closes the lend race: a second concurrent
+    // lend blocks on `for('update')` until this transaction commits, then re-reads a fresh count.
+    const [user, bookRows] = await Promise.all([
+      db.query.users.findFirst({ where: eq(users.id, dto.userId) }),
+      tx.select().from(books).where(eq(books.id, dto.bookId)).for('update'),
+    ]);
+    const book = bookRows[0];
+    if (!book) throw new ResourceNotFoundError(`Book ${dto.bookId} not found`);
+    if (!user) throw new ResourceNotFoundError(`User ${dto.userId} not found`);
+
+    const [{ activeBorrows }] = await tx
+      .select({ activeBorrows: sql<number>`count(*)::int` })
+      .from(borrowed)
+      .where(
+        and(eq(borrowed.bookUuid, dto.bookId), isNull(borrowed.returnedAt)),
+      );
+    if (activeBorrows >= book.copies) {
+      throw new BadRequestError(`No copies of "${book.title}" available`);
+    }
+
+    const [created] = await tx
+      .insert(borrowed)
+      .values({
+        bookUuid: dto.bookId,
+        userId: dto.userId,
+        borrowPeriod: dto.borrowPeriod,
+      })
+      .returning();
+
+    return toBorrowedRecordDto({ ...created, book, user });
   });
-  if (!book) throw new ResourceNotFoundError(`Book ${dto.bookId} not found`);
-
-  const user = await db.query.users.findFirst({
-    where: eq(users.id, dto.userId),
-  });
-  if (!user) throw new ResourceNotFoundError(`User ${dto.userId} not found`);
-
-  const [{ activeBorrows }] = await db
-    .select({ activeBorrows: sql<number>`count(*)::int` })
-    .from(borrowed)
-    .where(and(eq(borrowed.bookUuid, dto.bookId), isNull(borrowed.returnedAt)));
-  if (activeBorrows >= book.copies) {
-    throw new BadRequestError(`No copies of "${book.title}" available`);
-  }
-
-  const [created] = await db
-    .insert(borrowed)
-    .values({
-      bookUuid: dto.bookId,
-      userId: dto.userId,
-      borrowPeriod: dto.borrowPeriod,
-    })
-    .returning();
-
-  const record = await fetchBorrowedWithBookAndUser(created.id);
-  return toBorrowedRecordDto(record!);
 }
 
 export async function returnBorrowedBook(

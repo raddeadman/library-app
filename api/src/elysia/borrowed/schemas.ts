@@ -1,4 +1,5 @@
 import { Elysia, t } from 'elysia';
+import { paginatedResponseSchema, paginationQuerySchema } from '../pagination';
 
 export const lendBookBodySchema = t.Object(
   {
@@ -29,7 +30,12 @@ export const borrowedRecordSchema = t.Object({
   user: t.Optional(borrowedUserSchema),
 });
 
+export const borrowedPageSchema = paginatedResponseSchema(borrowedRecordSchema);
+
+export const borrowedListQuerySchema = paginationQuerySchema;
+
 export const borrowedModels = new Elysia().model({
   BorrowedRecordDto: borrowedRecordSchema,
+  BorrowedPageDto: borrowedPageSchema,
   LendBookDto: lendBookBodySchema,
 });

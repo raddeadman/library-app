@@ -8,11 +8,16 @@ import { booksModels, findAllQuerySchema } from './schemas';
 export const booksModule = new Elysia({ prefix: '/books', tags: ['books'] })
   .use(currentUserPlugin)
   .use(booksModels)
-  .get('/', ({ query }) => booksService.findAllBooks(query.search), {
-    query: findAllQuerySchema,
-    response: t.Array(t.Ref('BookDto')),
-    detail: { operationId: 'booksControllerFindAll' },
-  })
+  .get(
+    '/',
+    ({ query }) =>
+      booksService.findAllBooks(query.search, query.pageSize, query.cursor),
+    {
+      query: findAllQuerySchema,
+      response: 'BookPageDto',
+      detail: { operationId: 'booksControllerFindAll' },
+    },
+  )
   .get(
     '/isbn/:isbn',
     ({ params }) => booksService.findBookAvailability(params.isbn),

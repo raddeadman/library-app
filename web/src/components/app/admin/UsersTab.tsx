@@ -45,10 +45,11 @@ type EditUserFormValues = z.infer<typeof editUserSchema>
 export function UsersTab() {
   const queryClient = useQueryClient()
   const {
-    data: users = [],
+    data,
     isLoading: loading,
     error: queryError,
-  } = useUsersControllerFindAll<UserDto[], unknown>()
+  } = useUsersControllerFindAll()
+  const users = data?.items ?? []
   const error = queryError instanceof ApiError ? queryError.message : queryError ? 'Failed to load users' : null
 
   const [editingId, setEditingId] = useState<string | null>(null)

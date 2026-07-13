@@ -2,6 +2,12 @@ import { asc, eq } from 'drizzle-orm';
 import { RoleName, roles, userRoles, users } from '../../drizzle/schema';
 import { db } from '../db';
 import { BadRequestError, ResourceNotFoundError } from '../errors';
+import {
+  buildPage,
+  cursorCondition,
+  decodeCursor,
+  resolvePageSize,
+} from '../pagination';
 
 interface UserRow {
   id: string;
@@ -49,20 +55,32 @@ export function findBorrowers() {
     .orderBy(asc(users.name));
 }
 
-export async function findAllUsers() {
+export async function findAllUsers(pageSize?: number, cursor?: string) {
+  const size = resolvePageSize(pageSize);
+  const decoded = cursor ? decodeCursor(cursor) : undefined;
   const rows = await db.query.users.findMany({
+    where: cursorCondition(users.createdAt, users.id, decoded, 'asc'),
     with: { roles: { with: { role: true } } },
-    orderBy: [asc(users.createdAt)],
+    orderBy: [asc(users.createdAt), asc(users.id)],
+    limit: size + 1,
   });
-  return rows.map(toUserDto);
+  const { items, nextCursor } = buildPage(rows, size, (r) => ({
+    ts: r.createdAt,
+    id: r.id,
+  }));
+  return { items: items.map(toUserDto), nextCursor };
 }
 
 export async function updateUser(
   id: string,
   dto: { name?: string; email?: string; phone?: string },
 ) {
-  await findRawUserOrThrow(id);
-  await db.update(users).set(dto).where(eq(users.id, id));
+  const [updated] = await db
+    .update(users)
+    .set(dto)
+    .where(eq(users.id, id))
+    .returning();
+  if (!updated) throw new ResourceNotFoundError(`User ${id} not found`);
   return findUserOrThrow(id);
 }
 
@@ -75,11 +93,11 @@ export async function changeUserRole(
     throw new BadRequestError('You cannot change your own role');
   }
 
-  await findRawUserOrThrow(userId);
-
-  const roleRecord = await db.query.roles.findFirst({
-    where: eq(roles.name, role),
-  });
+  const [userRows, roleRecord] = await Promise.all([
+    db.select({ id: users.id }).from(users).where(eq(users.id, userId)),
+    db.query.roles.findFirst({ where: eq(roles.name, role) }),
+  ]);
+  if (!userRows[0]) throw new ResourceNotFoundError(`User ${userId} not found`);
   if (!roleRecord) throw new ResourceNotFoundError(`Role ${role} not found`);
 
   await db.transaction(async (tx) => {

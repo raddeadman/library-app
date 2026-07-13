@@ -2,6 +2,12 @@ import { and, asc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import { books, borrowed } from '../../drizzle/schema';
 import { db } from '../db';
 import { ResourceNotFoundError } from '../errors';
+import {
+  buildPage,
+  cursorCondition,
+  decodeCursor,
+  resolvePageSize,
+} from '../pagination';
 
 interface BookRow {
   id: string;
@@ -26,21 +32,36 @@ export async function findBookOrThrow(id: string) {
   return toBookDto(await findRawBookOrThrow(id));
 }
 
-export async function findAllBooks(search?: string) {
+export async function findAllBooks(
+  search?: string,
+  pageSize?: number,
+  cursor?: string,
+) {
   const trimmed = search?.trim();
+  const size = resolvePageSize(pageSize);
+  const decoded = cursor ? decodeCursor(cursor) : undefined;
+  const searchCondition = trimmed
+    ? or(
+        ilike(books.title, `%${trimmed}%`),
+        ilike(books.author, `%${trimmed}%`),
+      )
+    : undefined;
+  const paged = cursorCondition(books.createdAt, books.id, decoded, 'asc');
+  const where =
+    searchCondition && paged
+      ? and(searchCondition, paged)
+      : (searchCondition ?? paged);
   const rows = await db
     .select()
     .from(books)
-    .where(
-      trimmed
-        ? or(
-            ilike(books.title, `%${trimmed}%`),
-            ilike(books.author, `%${trimmed}%`),
-          )
-        : undefined,
-    )
-    .orderBy(asc(books.createdAt));
-  return rows.map(toBookDto);
+    .where(where)
+    .orderBy(asc(books.createdAt), asc(books.id))
+    .limit(size + 1);
+  const { items, nextCursor } = buildPage(rows, size, (r) => ({
+    ts: r.createdAt,
+    id: r.id,
+  }));
+  return { items: items.map(toBookDto), nextCursor };
 }
 
 export async function findBookAvailability(isbn: string) {
@@ -74,12 +95,12 @@ export async function updateBook(
   id: string,
   dto: Partial<{ title: string; author: string; isbn: string; copies: number }>,
 ) {
-  await findRawBookOrThrow(id);
   const [book] = await db
     .update(books)
     .set(dto)
     .where(eq(books.id, id))
     .returning();
+  if (!book) throw new ResourceNotFoundError(`Book ${id} not found`);
   return toBookDto(book);
 }
 
