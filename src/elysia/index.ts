@@ -1,3 +1,6 @@
+import { mkdirSync, writeFileSync } from 'fs';
+import { join } from 'path';
+import { cors } from '@elysiajs/cors';
 import { swagger } from '@elysiajs/swagger';
 import { Elysia } from 'elysia';
 import { authModule } from './auth';
@@ -8,9 +11,44 @@ import { roles } from '../drizzle/schema';
 import { HttpError } from './errors';
 import { usersModule } from './users';
 
-const PORT = Number(process.env.ELYSIA_PORT ?? 3212);
+const PORT = Number(process.env.PORT ?? 3211);
+const isProd = process.env.NODE_ENV === 'production';
+
+const allowedOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+// Matches helmet()'s default header set (the Nest app's previous middleware),
+// minus Content-Security-Policy for /docs -- Scalar's UI loads its assets
+// from a CDN, which a default `script-src 'self'` CSP would block.
+function securityHeaders(path: string) {
+  const headers: Record<string, string> = {
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+    'Origin-Agent-Cluster': '?1',
+    'Referrer-Policy': 'no-referrer',
+    'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+    'X-Content-Type-Options': 'nosniff',
+    'X-DNS-Prefetch-Control': 'off',
+    'X-Download-Options': 'noopen',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'X-Permitted-Cross-Domain-Policies': 'none',
+    'X-XSS-Protection': '0',
+  };
+  if (!path.startsWith('/docs')) {
+    headers['Content-Security-Policy'] =
+      "default-src 'self';base-uri 'self';font-src 'self' https: data:;form-action 'self';frame-ancestors 'self';img-src 'self' data:;object-src 'none';script-src 'self';script-src-attr 'none';style-src 'self' https: 'unsafe-inline';upgrade-insecure-requests";
+  }
+  return headers;
+}
 
 export const app = new Elysia({ normalize: false })
+  .use(cors({ origin: allowedOrigins, credentials: true }))
+  .onRequest(({ set, request }) => {
+    const path = new URL(request.url).pathname;
+    Object.assign(set.headers, securityHeaders(path));
+  })
   .use(
     swagger({
       path: '/docs',
@@ -81,5 +119,22 @@ export const app = new Elysia({ normalize: false })
   .listen(PORT);
 
 console.log(
-  `Elysia skeleton listening on http://localhost:${PORT} (Swagger at /docs)`,
+  `Public Library API listening on http://localhost:${PORT}${isProd ? '' : ' (Swagger at /docs)'}`,
 );
+
+async function writeOpenApiSpec() {
+  const { fixDocument } = await import('../../scripts/fixup-elysia-openapi.js');
+  const res = await fetch(`http://localhost:${PORT}/docs/json`);
+  if (!res.ok) return;
+  const doc = (await res.json()) as Record<string, unknown>;
+  fixDocument(doc);
+  try {
+    const docsDir = join(process.cwd(), 'docs');
+    mkdirSync(docsDir, { recursive: true });
+    writeFileSync(join(docsDir, 'openapi.json'), JSON.stringify(doc, null, 2));
+  } catch {
+    // Best-effort: skip if the filesystem is read-only.
+  }
+}
+
+if (!isProd) void writeOpenApiSpec();

@@ -1,6 +1,6 @@
 # rbac-app
 
-NestJS + Prisma RBAC demo: JWT auth, roles (ADMIN / LIBRARIAN / USER), book lending.
+Bun + Elysia + Drizzle RBAC demo: JWT auth, roles (ADMIN / LIBRARIAN / USER), book lending.
 
 ## Schema
 
@@ -15,11 +15,12 @@ NestJS + Prisma RBAC demo: JWT auth, roles (ADMIN / LIBRARIAN / USER), book lend
 ### Backend
 
 ```bash
-npm install
+# Bun must be on $PATH: export PATH="$HOME/.bun/bin:$PATH"
+bun install
 cp .env.example .env
-# start a Postgres instance and point DATABASE_URL in .env at it
-npx prisma migrate dev
-npm run prisma:seed
+# start a Postgres instance and point DATABASE_URL in .env at it (or: docker compose up -d)
+npm run db:migrate
+npm run db:seed
 npm run start:dev
 ```
 
