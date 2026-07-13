@@ -2,14 +2,15 @@ import * as React from "react"
 import {
   DayPicker,
   getDefaultClassNames,
+  useDayPicker,
   type DayButton,
-  type DropdownProps,
   type Locale,
+  type MonthCaptionProps,
 } from "react-day-picker"
 
 import { cn } from "@/lib/utils"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon } from "lucide-react"
 
 function Calendar({
@@ -38,11 +39,7 @@ function Calendar({
       )}
       captionLayout={captionLayout}
       locale={locale}
-      formatters={{
-        formatMonthDropdown: (date) =>
-          date.toLocaleString(locale?.code, { month: "short" }),
-        ...formatters,
-      }}
+      formatters={formatters}
       classNames={{
         root: cn("w-fit", defaultClassNames.root),
         months: cn(
@@ -51,17 +48,17 @@ function Calendar({
         ),
         month: cn("flex w-full flex-col gap-4", defaultClassNames.month),
         nav: cn(
-          "absolute inset-x-0 top-0 flex w-full items-center justify-between gap-1",
+          "absolute inset-x-0 top-0 flex w-full items-center justify-between gap-1 pointer-events-none",
           defaultClassNames.nav
         ),
         button_previous: cn(
           buttonVariants({ variant: buttonVariant }),
-          "size-(--cell-size) p-0 select-none aria-disabled:opacity-50",
+          "pointer-events-auto size-(--cell-size) p-0 select-none aria-disabled:opacity-50",
           defaultClassNames.button_previous
         ),
         button_next: cn(
           buttonVariants({ variant: buttonVariant }),
-          "size-(--cell-size) p-0 select-none aria-disabled:opacity-50",
+          "pointer-events-auto size-(--cell-size) p-0 select-none aria-disabled:opacity-50",
           defaultClassNames.button_next
         ),
         month_caption: cn(
@@ -164,7 +161,9 @@ function Calendar({
         DayButton: ({ ...props }) => (
           <CalendarDayButton locale={locale} {...props} />
         ),
-        Dropdown: (props) => <CalendarDropdown {...props} />,
+        MonthCaption: (props) => (
+          <CalendarMonthCaption locale={locale} {...props} />
+        ),
         WeekNumber: ({ children, ...props }) => {
           return (
             <td {...props}>
@@ -219,33 +218,168 @@ function CalendarDayButton({
   )
 }
 
-function CalendarDropdown({ options, value, onChange, disabled, "aria-label": ariaLabel }: DropdownProps) {
-  const selectedLabel = options?.find((option) => option.value === value)?.label
+function CalendarMonthCaption({
+  calendarMonth,
+  className,
+  locale,
+  ...props
+}: MonthCaptionProps & { locale?: Partial<Locale> }) {
+  const { goToMonth, dayPickerProps } = useDayPicker()
+  const [monthOpen, setMonthOpen] = React.useState(false)
+  const [yearOpen, setYearOpen] = React.useState(false)
+  const disabled = Boolean(dayPickerProps.disableNavigation)
+
+  const date = calendarMonth.date
+  const month = date.getMonth()
+  const year = date.getFullYear()
 
   return (
-    <Select
-      value={value?.toString()}
-      onValueChange={(next) => {
-        if (next == null) return
-        onChange?.({ target: { value: next } } as React.ChangeEvent<HTMLSelectElement>)
-      }}
-      disabled={disabled}
+    <div
+      className={cn(
+        "flex h-(--cell-size) w-full items-center justify-center gap-1",
+        className
+      )}
+      {...props}
     >
-      <SelectTrigger
-        size="sm"
-        aria-label={ariaLabel}
-        className="h-7 gap-1 border-none bg-transparent px-2 text-sm font-medium shadow-none hover:bg-accent"
-      >
-        <SelectValue>{selectedLabel}</SelectValue>
-      </SelectTrigger>
-      <SelectContent className="max-h-64 min-w-24">
-        {options?.map((option) => (
-          <SelectItem key={option.value} value={option.value.toString()} disabled={option.disabled}>
-            {option.label}
-          </SelectItem>
+      <Popover open={monthOpen} onOpenChange={setMonthOpen}>
+        <PopoverTrigger
+          disabled={disabled}
+          render={
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1 px-2 text-sm font-medium"
+            />
+          }
+        >
+          {date.toLocaleString(locale?.code, { month: "long" })}
+        </PopoverTrigger>
+        <PopoverContent align="center" className="w-56 p-2">
+          <CalendarMonthGrid
+            month={month}
+            locale={locale}
+            onSelect={(nextMonth) => {
+              goToMonth(new Date(year, nextMonth, 1))
+              setMonthOpen(false)
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+      <Popover open={yearOpen} onOpenChange={setYearOpen}>
+        <PopoverTrigger
+          disabled={disabled}
+          render={
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1 px-2 text-sm font-medium"
+            />
+          }
+        >
+          {year}
+        </PopoverTrigger>
+        <PopoverContent align="center" className="w-56 p-2">
+          <CalendarYearGrid
+            year={year}
+            onSelect={(nextYear) => {
+              goToMonth(new Date(nextYear, month, 1))
+              setYearOpen(false)
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+    </div>
+  )
+}
+
+function CalendarMonthGrid({
+  month,
+  locale,
+  onSelect,
+}: {
+  month: number
+  locale?: Partial<Locale>
+  onSelect: (month: number) => void
+}) {
+  const months = React.useMemo(
+    () =>
+      Array.from({ length: 12 }, (_, index) =>
+        new Date(2000, index, 1).toLocaleString(locale?.code, { month: "short" })
+      ),
+    [locale?.code]
+  )
+
+  return (
+    <div className="grid grid-cols-4 gap-1">
+      {months.map((label, index) => (
+        <Button
+          key={label}
+          type="button"
+          variant={index === month ? "default" : "ghost"}
+          size="sm"
+          className="h-9"
+          onClick={() => onSelect(index)}
+        >
+          {label}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
+function CalendarYearGrid({
+  year,
+  onSelect,
+}: {
+  year: number
+  onSelect: (year: number) => void
+}) {
+  const [rangeStart, setRangeStart] = React.useState(() => year - 7)
+  const years = React.useMemo(
+    () => Array.from({ length: 16 }, (_, index) => rangeStart + index),
+    [rangeStart]
+  )
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between px-1 pb-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Previous 16 years"
+          onClick={() => setRangeStart((start) => start - 16)}
+        >
+          <ChevronLeftIcon className="size-4" />
+        </Button>
+        <span className="text-xs font-medium text-muted-foreground">
+          {years[0]}–{years[years.length - 1]}
+        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Next 16 years"
+          onClick={() => setRangeStart((start) => start + 16)}
+        >
+          <ChevronRightIcon className="size-4" />
+        </Button>
+      </div>
+      <div className="grid grid-cols-4 gap-1">
+        {years.map((yearOption) => (
+          <Button
+            key={yearOption}
+            type="button"
+            variant={yearOption === year ? "default" : "ghost"}
+            size="sm"
+            className="h-9"
+            onClick={() => onSelect(yearOption)}
+          >
+            {yearOption}
+          </Button>
         ))}
-      </SelectContent>
-    </Select>
+      </div>
+    </div>
   )
 }
 
