@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { Link } from 'react-router-dom'
-import { Check, ChevronsUpDown, Mail } from 'lucide-react'
+import { BookOpen, Check, ChevronsUpDown, Mail, Users as UsersIcon } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
@@ -38,6 +38,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
+  SidebarTrigger,
 } from '@/components/ui/sidebar'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -317,30 +318,44 @@ export function ComponentsPage() {
             </Sheet>
           </Demo>
 
-          <Demo name="Sidebar" description="Collapsible nav rail, used on the admin page.">
+          <Demo name="Sidebar" description="Collapsible nav rail, used on the admin page. Click the trigger to collapse it to icons.">
             <SidebarProvider className="relative h-64 items-stretch overflow-hidden rounded-xl border border-amber-100/10 bg-transparent text-stone-100">
-              <Sidebar className="border-amber-100/10 bg-[#1c130c] text-stone-100">
-                <SidebarHeader className="text-sm font-medium text-stone-300">Library</SidebarHeader>
+              <Sidebar className="border-amber-100/10 bg-[#1c130c] text-stone-100" collapsible="icon">
+                <SidebarHeader className="text-sm font-medium text-stone-300">
+                  <span className="group-data-[collapsible=icon]:hidden">Library</span>
+                </SidebarHeader>
                 <SidebarContent>
                   <SidebarGroup>
                     <SidebarGroupLabel className="text-stone-500">Manage</SidebarGroupLabel>
                     <SidebarGroupContent>
                       <SidebarMenu>
                         <SidebarMenuItem>
-                          <SidebarMenuButton isActive className="data-active:bg-red-800 data-active:text-white">
-                            Users
+                          <SidebarMenuButton
+                            isActive
+                            tooltip="Users"
+                            className="data-active:bg-red-800 data-active:text-white"
+                          >
+                            <UsersIcon className="size-4" />
+                            <span>Users</span>
                           </SidebarMenuButton>
                         </SidebarMenuItem>
                         <SidebarMenuItem>
-                          <SidebarMenuButton>Books</SidebarMenuButton>
+                          <SidebarMenuButton tooltip="Books">
+                            <BookOpen className="size-4" />
+                            <span>Books</span>
+                          </SidebarMenuButton>
                         </SidebarMenuItem>
                       </SidebarMenu>
                     </SidebarGroupContent>
                   </SidebarGroup>
                 </SidebarContent>
               </Sidebar>
-              <SidebarInset className="flex items-center justify-center bg-black text-sm text-stone-500">
-                Page content
+              <SidebarInset className="flex flex-col bg-black text-sm text-stone-500">
+                <div className="flex items-center gap-2 border-b border-amber-100/10 px-3 py-2">
+                  <SidebarTrigger className="text-stone-400 hover:bg-amber-50/10 hover:text-white" />
+                  <span className="text-stone-400">Toggle collapse</span>
+                </div>
+                <div className="flex flex-1 items-center justify-center">Page content</div>
               </SidebarInset>
             </SidebarProvider>
           </Demo>
