@@ -173,8 +173,14 @@ export function ComponentsPage() {
             </Select>
           </Demo>
 
-          <Demo name="Calendar" description="Date grid, the base of the day picker.">
-            <Calendar mode="single" selected={date} onSelect={setDate} className="rounded-xl border border-amber-100/10 bg-[#1c130c] p-0" />
+          <Demo name="Calendar" description="Date grid, the base of the day picker. Month and year are clickable dropdowns.">
+            <Calendar
+              mode="single"
+              selected={date}
+              onSelect={setDate}
+              captionLayout="dropdown"
+              className="rounded-xl border border-amber-100/10 bg-[#1c130c] p-0"
+            />
           </Demo>
 
           <Demo name="Popover" description="Floating panel anchored to a trigger.">
