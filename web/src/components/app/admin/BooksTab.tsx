@@ -42,10 +42,11 @@ export function BooksTab() {
   const debouncedSearch = useDebouncedValue(search, 1000)
 
   const {
-    data: books = [],
+    data,
     isLoading: loading,
     error: queryError,
   } = useBooksControllerFindAll({ search: debouncedSearch || undefined })
+  const books = data?.items ?? []
   const error = queryError instanceof ApiError ? queryError.message : queryError ? 'Failed to load books' : null
 
   const [editingId, setEditingId] = useState<string | null>(null)

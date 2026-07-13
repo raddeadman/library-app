@@ -1,10 +1,10 @@
-import { Elysia, t } from 'elysia';
+import { Elysia } from 'elysia';
 import { RoleName } from '../../drizzle/schema';
 import { currentUserPlugin } from '../auth/current-user';
 import { requireAuth, requireRoles } from '../auth/guard';
 import { booksModels } from '../books/schemas';
 import * as borrowedService from './service';
-import { borrowedModels } from './schemas';
+import { borrowedListQuerySchema, borrowedModels } from './schemas';
 
 export const borrowedModule = new Elysia({
   prefix: '/borrowed',
@@ -15,23 +15,29 @@ export const borrowedModule = new Elysia({
   .use(borrowedModels)
   .get(
     '/',
-    ({ authUser }) => {
+    ({ query, authUser }) => {
       requireRoles(authUser, RoleName.ADMIN, RoleName.LIBRARIAN);
-      return borrowedService.findAllBorrowed();
+      return borrowedService.findAllBorrowed(query.pageSize, query.cursor);
     },
     {
-      response: t.Array(t.Ref('BorrowedRecordDto')),
+      query: borrowedListQuerySchema,
+      response: 'BorrowedPageDto',
       detail: { operationId: 'borrowedControllerFindAll' },
     },
   )
   .get(
     '/me',
-    ({ authUser }) => {
+    ({ query, authUser }) => {
       const user = requireAuth(authUser);
-      return borrowedService.findMyBorrowed(user.id);
+      return borrowedService.findMyBorrowed(
+        user.id,
+        query.pageSize,
+        query.cursor,
+      );
     },
     {
-      response: t.Array(t.Ref('BorrowedRecordDto')),
+      query: borrowedListQuerySchema,
+      response: 'BorrowedPageDto',
       detail: { operationId: 'borrowedControllerFindMine' },
     },
   )

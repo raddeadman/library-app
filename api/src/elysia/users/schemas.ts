@@ -1,5 +1,6 @@
 import { Elysia, t } from 'elysia';
 import { RoleName } from '../../drizzle/schema';
+import { paginatedResponseSchema, paginationQuerySchema } from '../pagination';
 
 export const updateUserBodySchema = t.Object(
   {
@@ -44,10 +45,15 @@ export const borrowerSchema = t.Object({
   name: t.String(),
 });
 
+export const userPageSchema = paginatedResponseSchema(userSchema);
+
+export const userListQuerySchema = paginationQuerySchema;
+
 export const usersModels = new Elysia().model({
   RoleDto: roleObjectSchema,
   UserRoleDto: userRoleSchema,
   UserDto: userSchema,
+  UserPageDto: userPageSchema,
   BorrowerDto: borrowerSchema,
   UpdateUserDto: updateUserBodySchema,
   ChangeRoleDto: changeRoleBodySchema,

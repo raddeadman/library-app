@@ -6,6 +6,12 @@ import {
   ForbiddenError,
   ResourceNotFoundError,
 } from '../errors';
+import {
+  buildPage,
+  cursorCondition,
+  decodeCursor,
+  resolvePageSize,
+} from '../pagination';
 
 interface BorrowedRow {
   id: string;
@@ -58,21 +64,48 @@ async function fetchBorrowedWithBookAndUser(id: string) {
   });
 }
 
-export async function findAllBorrowed() {
+export async function findAllBorrowed(pageSize?: number, cursor?: string) {
+  const size = resolvePageSize(pageSize);
+  const decoded = cursor ? decodeCursor(cursor) : undefined;
   const rows = await db.query.borrowed.findMany({
+    where: cursorCondition(borrowed.dateBorrowed, borrowed.id, decoded, 'desc'),
     with: { book: true, user: true },
-    orderBy: [desc(borrowed.dateBorrowed)],
+    orderBy: [desc(borrowed.dateBorrowed), desc(borrowed.id)],
+    limit: size + 1,
   });
-  return rows.map(toBorrowedRecordDto);
+  const { items, nextCursor } = buildPage(rows, size, (r) => ({
+    ts: r.dateBorrowed,
+    id: r.id,
+  }));
+  return { items: items.map(toBorrowedRecordDto), nextCursor };
 }
 
-export async function findMyBorrowed(userId: string) {
+export async function findMyBorrowed(
+  userId: string,
+  pageSize?: number,
+  cursor?: string,
+) {
+  const size = resolvePageSize(pageSize);
+  const decoded = cursor ? decodeCursor(cursor) : undefined;
+  const paged = cursorCondition(
+    borrowed.dateBorrowed,
+    borrowed.id,
+    decoded,
+    'desc',
+  );
   const rows = await db.query.borrowed.findMany({
-    where: eq(borrowed.userId, userId),
+    where: paged
+      ? and(eq(borrowed.userId, userId), paged)
+      : eq(borrowed.userId, userId),
     with: { book: true },
-    orderBy: [desc(borrowed.dateBorrowed)],
+    orderBy: [desc(borrowed.dateBorrowed), desc(borrowed.id)],
+    limit: size + 1,
   });
-  return rows.map(toBorrowedRecordDto);
+  const { items, nextCursor } = buildPage(rows, size, (r) => ({
+    ts: r.dateBorrowed,
+    id: r.id,
+  }));
+  return { items: items.map(toBorrowedRecordDto), nextCursor };
 }
 
 export async function lendBook(dto: {

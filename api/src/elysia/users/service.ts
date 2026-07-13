@@ -2,6 +2,12 @@ import { asc, eq } from 'drizzle-orm';
 import { RoleName, roles, userRoles, users } from '../../drizzle/schema';
 import { db } from '../db';
 import { BadRequestError, ResourceNotFoundError } from '../errors';
+import {
+  buildPage,
+  cursorCondition,
+  decodeCursor,
+  resolvePageSize,
+} from '../pagination';
 
 interface UserRow {
   id: string;
@@ -49,12 +55,20 @@ export function findBorrowers() {
     .orderBy(asc(users.name));
 }
 
-export async function findAllUsers() {
+export async function findAllUsers(pageSize?: number, cursor?: string) {
+  const size = resolvePageSize(pageSize);
+  const decoded = cursor ? decodeCursor(cursor) : undefined;
   const rows = await db.query.users.findMany({
+    where: cursorCondition(users.createdAt, users.id, decoded, 'asc'),
     with: { roles: { with: { role: true } } },
-    orderBy: [asc(users.createdAt)],
+    orderBy: [asc(users.createdAt), asc(users.id)],
+    limit: size + 1,
   });
-  return rows.map(toUserDto);
+  const { items, nextCursor } = buildPage(rows, size, (r) => ({
+    ts: r.createdAt,
+    id: r.id,
+  }));
+  return { items: items.map(toUserDto), nextCursor };
 }
 
 export async function updateUser(

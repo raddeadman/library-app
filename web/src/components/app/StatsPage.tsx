@@ -51,10 +51,11 @@ const topBooksChartConfig = {
 
 export function StatsPage() {
   const {
-    data: borrows = [],
+    data,
     isLoading: loading,
     error: queryError,
-  } = useBorrowedControllerFindAll<BorrowedRecordDto[], unknown>()
+  } = useBorrowedControllerFindAll()
+  const borrows = data?.items ?? []
   const error = queryError instanceof ApiError ? queryError.message : queryError ? 'Failed to load borrow history' : null
 
   const loansOverTime = useMemo(() => buildLoansOverTime(borrows), [borrows])

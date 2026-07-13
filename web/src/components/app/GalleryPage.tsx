@@ -18,7 +18,7 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { coverUrl } from '@/data/books'
 import { useBooksControllerFindAll } from '@/lib/api/generated/books/books'
-import type { BookDto, LoginResponseDto } from '@/lib/api/generated/models'
+import type { LoginResponseDto } from '@/lib/api/generated/models'
 import { ApiError } from '@/lib/custom-fetch'
 import { useDebouncedValue } from '@/lib/useDebouncedValue'
 
@@ -41,10 +41,11 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
   const isStaff = isAdmin || session.user.roles.includes('LIBRARIAN')
 
   const {
-    data: allBooks = [],
+    data,
     isLoading: loadingCatalog,
     error: catalogQueryError,
-  } = useBooksControllerFindAll<BookDto[], unknown>()
+  } = useBooksControllerFindAll()
+  const allBooks = data?.items ?? []
   const catalogError =
     catalogQueryError instanceof ApiError ? catalogQueryError.message : catalogQueryError ? 'Failed to load the catalog' : null
 
