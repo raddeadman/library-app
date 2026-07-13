@@ -1,4 +1,4 @@
-import { t } from 'elysia';
+import { Elysia, t } from 'elysia';
 import { RoleName } from '../../drizzle/schema';
 
 export const updateUserBodySchema = t.Object(
@@ -26,7 +26,7 @@ export const userRoleSchema = t.Object({
   id: t.String({ format: 'uuid' }),
   userId: t.String({ format: 'uuid' }),
   roleId: t.String({ format: 'uuid' }),
-  role: roleObjectSchema,
+  role: t.Ref('RoleDto'),
 });
 
 export const userSchema = t.Object({
@@ -36,10 +36,19 @@ export const userSchema = t.Object({
   phone: t.Union([t.String(), t.Null()]),
   createdAt: t.String({ format: 'date-time' }),
   updatedAt: t.String({ format: 'date-time' }),
-  roles: t.Array(userRoleSchema),
+  roles: t.Array(t.Ref('UserRoleDto')),
 });
 
 export const borrowerSchema = t.Object({
   id: t.String({ format: 'uuid' }),
   name: t.String(),
+});
+
+export const usersModels = new Elysia().model({
+  RoleDto: roleObjectSchema,
+  UserRoleDto: userRoleSchema,
+  UserDto: userSchema,
+  BorrowerDto: borrowerSchema,
+  UpdateUserDto: updateUserBodySchema,
+  ChangeRoleDto: changeRoleBodySchema,
 });

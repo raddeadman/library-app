@@ -21,7 +21,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "ts-node -r tsconfig-paths/register drizzle/seed.ts",
-    "elysia:dev": "bun run --watch src/elysia/index.ts"
+    "elysia:dev": "bun run --watch src/elysia/index.ts",
+    "elysia:openapi": "bun run scripts/export-elysia-openapi.ts"
   },
   "dependencies": {
     "@elysiajs/jwt": "^1.4.2",

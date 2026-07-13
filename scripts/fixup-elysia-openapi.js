@@ -17,29 +17,23 @@
  *   variants are auto-generated for every route regardless of what it
  *   actually accepts, and make Orval generate 2-3x duplicate models per
  *   endpoint -- only application/json is kept.
- *
- * Not fixed here (needs changes in the Elysia route definitions, not the
- * generated document): schemas are inlined per-route instead of registered
- * as named components (Elysia's `.model()` API), so Orval invents a unique
- * type name per endpoint instead of reusing one shared DTO type the way it
- * does against the Nest-generated spec. Routes also don't set an explicit
- * `operationId`, so Orval derives hook names from the path/method (e.g.
- * `useGetBooksIsbnByIsbn`) instead of matching Nest's controller-based
- * names (`useBooksControllerFindByIsbn`) -- every frontend hook import
- * would need renaming as a result. See AGENTS.md for the full writeup.
+ * - Elysia's `.model()` registry stamps every named schema (and, as a
+ *   stray sibling, some Response Objects) with `$id`, a JSON Schema
+ *   2020-12 keyword the OpenAPI 3.0 Schema/Response Object doesn't
+ *   allow -- stripped wherever it appears.
+ * - `t.Ref('Name')` used inside another schema's properties (as opposed
+ *   to directly as a route's `response`/`body`) serializes as a bare
+ *   `$ref: "Name"` instead of a JSON pointer -- rewritten to
+ *   `#/components/schemas/Name`.
+ * - `t.Integer(...)` always serializes as a numeric-string/integer
+ *   `anyOf` pair (for query-string coercion), which makes Orval type
+ *   every plain integer field as `string | number` -- collapsed to
+ *   just the integer branch.
  */
 const fs = require('fs');
 
-const inPath = process.argv[2];
-const outPath = process.argv[3];
-
-if (!inPath || !outPath) {
-  console.error('Usage: node scripts/fixup-elysia-openapi.js <in.json> <out.json>');
-  process.exit(1);
-}
-
 const HTTP_METHODS = ['get', 'post', 'put', 'patch', 'delete', 'options', 'head'];
-const STRAY_SCHEMA_KEYS = ['items', 'properties', 'type', 'required', 'anyOf', 'enum', 'format'];
+const STRAY_SCHEMA_KEYS = ['items', 'properties', 'type', 'required', 'anyOf', 'enum', 'format', '$id'];
 
 function fixDialect(node) {
   if (Array.isArray(node)) {
@@ -47,6 +41,16 @@ function fixDialect(node) {
     return;
   }
   if (node && typeof node === 'object') {
+    if ('$id' in node) delete node.$id;
+
+    if (
+      typeof node.$ref === 'string' &&
+      !node.$ref.startsWith('#') &&
+      !node.$ref.includes('/')
+    ) {
+      node.$ref = `#/components/schemas/${node.$ref}`;
+    }
+
     if (
       Array.isArray(node.anyOf) &&
       node.anyOf.length > 0 &&
@@ -68,6 +72,17 @@ function fixDialect(node) {
       delete node.anyOf;
       Object.assign(node, real, { nullable: true });
       fixDialect(node);
+      return;
+    }
+    if (
+      Array.isArray(node.anyOf) &&
+      node.anyOf.length === 2 &&
+      node.anyOf.some((n) => n && n.type === 'string' && n.format === 'integer') &&
+      node.anyOf.some((n) => n && n.type === 'integer')
+    ) {
+      const real = node.anyOf.find((n) => n.type === 'integer');
+      delete node.anyOf;
+      Object.assign(node, real);
       return;
     }
     for (const key of Object.keys(node)) {
@@ -118,8 +133,27 @@ function fixResponseWrapping(doc) {
   }
 }
 
-const doc = JSON.parse(fs.readFileSync(inPath, 'utf8'));
-fixResponseWrapping(doc);
-fixDialect(doc);
-fs.writeFileSync(outPath, JSON.stringify(doc, null, 2));
-console.log('Fixed OpenAPI spec written to', outPath);
+function fixDocument(doc) {
+  fixResponseWrapping(doc);
+  fixDialect(doc);
+  return doc;
+}
+
+module.exports = { fixDocument };
+
+if (require.main === module) {
+  const inPath = process.argv[2];
+  const outPath = process.argv[3];
+
+  if (!inPath || !outPath) {
+    console.error(
+      'Usage: node scripts/fixup-elysia-openapi.js <in.json> <out.json>',
+    );
+    process.exit(1);
+  }
+
+  const doc = JSON.parse(fs.readFileSync(inPath, 'utf8'));
+  fixDocument(doc);
+  fs.writeFileSync(outPath, JSON.stringify(doc, null, 2));
+  console.log('Fixed OpenAPI spec written to', outPath);
+}

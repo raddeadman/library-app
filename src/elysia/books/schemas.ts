@@ -1,4 +1,4 @@
-import { t } from 'elysia';
+import { Elysia, t } from 'elysia';
 
 export const createBookBodySchema = t.Object(
   {
@@ -34,4 +34,11 @@ export const bookAvailabilitySchema = t.Object({
   createdAt: t.String({ format: 'date-time' }),
   activeBorrows: t.Integer(),
   availableCopies: t.Integer(),
+});
+
+export const booksModels = new Elysia().model({
+  BookDto: bookSchema,
+  BookAvailabilityDto: bookAvailabilitySchema,
+  CreateBookDto: createBookBodySchema,
+  UpdateBookDto: updateBookBodySchema,
 });

@@ -1,5 +1,4 @@
-import { t } from 'elysia';
-import { bookSchema } from '../books/schemas';
+import { Elysia, t } from 'elysia';
 
 export const lendBookBodySchema = t.Object(
   {
@@ -26,6 +25,11 @@ export const borrowedRecordSchema = t.Object({
   dateBorrowed: t.String({ format: 'date-time' }),
   borrowPeriod: t.Integer(),
   returnedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
-  book: bookSchema,
+  book: t.Ref('BookDto'),
   user: t.Optional(borrowedUserSchema),
+});
+
+export const borrowedModels = new Elysia().model({
+  BorrowedRecordDto: borrowedRecordSchema,
+  LendBookDto: lendBookBodySchema,
 });
