@@ -74,12 +74,12 @@ export async function updateBook(
   id: string,
   dto: Partial<{ title: string; author: string; isbn: string; copies: number }>,
 ) {
-  await findRawBookOrThrow(id);
   const [book] = await db
     .update(books)
     .set(dto)
     .where(eq(books.id, id))
     .returning();
+  if (!book) throw new ResourceNotFoundError(`Book ${id} not found`);
   return toBookDto(book);
 }
 
