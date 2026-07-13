@@ -3,6 +3,8 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { GalleryPage } from '@/components/app/GalleryPage'
 import { BorrowListPage } from '@/components/app/BorrowListPage'
 import { AdminPage } from '@/components/app/AdminPage'
+import { CalendarPage } from '@/components/app/CalendarPage'
+import { StatsPage } from '@/components/app/StatsPage'
 import { LoginScreen } from '@/components/app/LoginScreen'
 import { useAuthControllerLogout } from '@/lib/api/generated/auth/auth'
 import type { LoginResponseDto } from '@/lib/api/generated/models'
@@ -52,7 +54,9 @@ function App() {
     <Routes>
       <Route path="/" element={<GalleryPage session={session} onLogout={handleLogout} />} />
       <Route path="/borrow-list" element={isStaff ? <BorrowListPage /> : <Navigate to="/" replace />} />
+      <Route path="/calendar" element={isStaff ? <CalendarPage /> : <Navigate to="/" replace />} />
       <Route path="/admin" element={isAdmin ? <AdminPage /> : <Navigate to="/" replace />} />
+      <Route path="/stats" element={isAdmin ? <StatsPage /> : <Navigate to="/" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
