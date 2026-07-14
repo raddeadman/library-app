@@ -1,20 +1,11 @@
-import { beforeEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { RoleName } from '../../src/drizzle/schema';
 import { app } from '../../src/elysia/app';
-import {
-  createBook,
-  createUser,
-  resetDb,
-  seedRoles,
-} from '../helpers/factories';
+import { createBook, createUser } from '../helpers/factories';
 import { jsonRequest, loginAs, readJson } from '../helpers/http';
+import { withFreshDb } from '../helpers/lifecycle';
 
-let roleIds: Record<RoleName, string>;
-
-beforeEach(async () => {
-  await resetDb();
-  roleIds = await seedRoles();
-});
+withFreshDb();
 
 describe('cookie auth', () => {
   test('login sets a cookie and /auth/me reads it back', async () => {
@@ -22,7 +13,6 @@ describe('cookie auth', () => {
       username: 'reader',
       password: 'password123',
       role: RoleName.USER,
-      roleIds,
     });
 
     const { cookie } = await loginAs(app, 'reader', 'password123');
@@ -44,7 +34,6 @@ describe('cookie auth', () => {
       username: 'reader',
       password: 'password123',
       role: RoleName.USER,
-      roleIds,
     });
 
     const res = await app.handle(
@@ -60,7 +49,7 @@ describe('cookie auth', () => {
 describe('lend RBAC', () => {
   test('a USER cannot lend books (403)', async () => {
     const book = await createBook({ copies: 1 });
-    const patron = await createUser({ role: RoleName.USER, roleIds });
+    const patron = await createUser({ role: RoleName.USER });
     const { cookie } = await loginAs(app, patron.username, patron.password);
 
     const res = await app.handle(
@@ -76,8 +65,8 @@ describe('lend RBAC', () => {
 
   test('a LIBRARIAN can lend books', async () => {
     const book = await createBook({ copies: 1 });
-    const librarian = await createUser({ role: RoleName.LIBRARIAN, roleIds });
-    const patron = await createUser({ role: RoleName.USER, roleIds });
+    const librarian = await createUser({ role: RoleName.LIBRARIAN });
+    const patron = await createUser({ role: RoleName.USER });
     const { cookie } = await loginAs(
       app,
       librarian.username,
@@ -97,7 +86,7 @@ describe('lend RBAC', () => {
 
   test('lending without a session is 401, not 403', async () => {
     const book = await createBook({ copies: 1 });
-    const patron = await createUser({ role: RoleName.USER, roleIds });
+    const patron = await createUser({ role: RoleName.USER });
 
     const res = await app.handle(
       jsonRequest('/borrowed/lend', {

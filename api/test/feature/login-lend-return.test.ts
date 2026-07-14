@@ -1,13 +1,9 @@
-import { beforeEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { RoleName } from '../../src/drizzle/schema';
 import { app } from '../../src/elysia/app';
-import {
-  createBook,
-  createUser,
-  resetDb,
-  seedRoles,
-} from '../helpers/factories';
+import { createBook, createUser } from '../helpers/factories';
 import { jsonRequest, loginAs, readJson } from '../helpers/http';
+import { withFreshDb } from '../helpers/lifecycle';
 
 interface AvailabilityDto {
   availableCopies: number;
@@ -18,18 +14,13 @@ interface BorrowedRecordDto {
   returnedAt: string | null;
 }
 
-let roleIds: Record<RoleName, string>;
-
-beforeEach(async () => {
-  await resetDb();
-  roleIds = await seedRoles();
-});
+withFreshDb();
 
 describe('login -> lend -> return', () => {
   test('a librarian lends a book to a patron, who then returns it, restoring availability', async () => {
     const book = await createBook({ copies: 1, isbn: 'feature-flow-isbn' });
-    const librarian = await createUser({ role: RoleName.LIBRARIAN, roleIds });
-    const patron = await createUser({ role: RoleName.USER, roleIds });
+    const librarian = await createUser({ role: RoleName.LIBRARIAN });
+    const patron = await createUser({ role: RoleName.USER });
 
     const { cookie: librarianCookie } = await loginAs(
       app,

@@ -1,26 +1,17 @@
-import { beforeEach, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { and, eq, isNull } from 'drizzle-orm';
 import { RoleName, borrowed } from '../../src/drizzle/schema';
 import { db } from '../../src/elysia/db';
 import * as borrowedService from '../../src/elysia/borrowed/service';
-import {
-  createBook,
-  createUser,
-  resetDb,
-  seedRoles,
-} from '../helpers/factories';
+import { createBook, createUser } from '../helpers/factories';
+import { withFreshDb } from '../helpers/lifecycle';
 
-let roleIds: Record<RoleName, string>;
-
-beforeEach(async () => {
-  await resetDb();
-  roleIds = await seedRoles();
-});
+withFreshDb();
 
 describe('lendBook', () => {
   test('lends a book when a copy is available', async () => {
     const book = await createBook({ copies: 1 });
-    const user = await createUser({ role: RoleName.USER, roleIds });
+    const user = await createUser({ role: RoleName.USER });
 
     const record = await borrowedService.lendBook({
       bookId: book.id,
@@ -35,8 +26,8 @@ describe('lendBook', () => {
 
   test('rejects with 400 when no copies are available', async () => {
     const book = await createBook({ copies: 1 });
-    const first = await createUser({ role: RoleName.USER, roleIds });
-    const second = await createUser({ role: RoleName.USER, roleIds });
+    const first = await createUser({ role: RoleName.USER });
+    const second = await createUser({ role: RoleName.USER });
 
     await borrowedService.lendBook({
       bookId: book.id,
@@ -56,7 +47,7 @@ describe('lendBook', () => {
   });
 
   test('rejects with 404 for a missing book', async () => {
-    const user = await createUser({ role: RoleName.USER, roleIds });
+    const user = await createUser({ role: RoleName.USER });
 
     // eslint-disable-next-line @typescript-eslint/await-thenable
     await expect(
@@ -84,9 +75,7 @@ describe('lendBook', () => {
   test('never lends more copies than exist under concurrent lends of the last copy', async () => {
     const book = await createBook({ copies: 1 });
     const borrowers = await Promise.all(
-      Array.from({ length: 5 }, () =>
-        createUser({ role: RoleName.USER, roleIds }),
-      ),
+      Array.from({ length: 5 }, () => createUser({ role: RoleName.USER })),
     );
 
     const results = await Promise.allSettled(
@@ -113,7 +102,7 @@ describe('lendBook', () => {
 describe('returnBorrowedBook', () => {
   test('the owner can return their own book', async () => {
     const book = await createBook({ copies: 1 });
-    const user = await createUser({ role: RoleName.USER, roleIds });
+    const user = await createUser({ role: RoleName.USER });
     const record = await borrowedService.lendBook({
       bookId: book.id,
       userId: user.id,
@@ -130,8 +119,8 @@ describe('returnBorrowedBook', () => {
 
   test('a non-owner, non-staff user gets 403', async () => {
     const book = await createBook({ copies: 1 });
-    const owner = await createUser({ role: RoleName.USER, roleIds });
-    const stranger = await createUser({ role: RoleName.USER, roleIds });
+    const owner = await createUser({ role: RoleName.USER });
+    const stranger = await createUser({ role: RoleName.USER });
     const record = await borrowedService.lendBook({
       bookId: book.id,
       userId: owner.id,
@@ -149,8 +138,8 @@ describe('returnBorrowedBook', () => {
 
   test("staff (LIBRARIAN) can return someone else's book", async () => {
     const book = await createBook({ copies: 1 });
-    const owner = await createUser({ role: RoleName.USER, roleIds });
-    const librarian = await createUser({ role: RoleName.LIBRARIAN, roleIds });
+    const owner = await createUser({ role: RoleName.USER });
+    const librarian = await createUser({ role: RoleName.LIBRARIAN });
     const record = await borrowedService.lendBook({
       bookId: book.id,
       userId: owner.id,
@@ -167,7 +156,7 @@ describe('returnBorrowedBook', () => {
 
   test('returning an already-returned record throws 400', async () => {
     const book = await createBook({ copies: 1 });
-    const user = await createUser({ role: RoleName.USER, roleIds });
+    const user = await createUser({ role: RoleName.USER });
     const record = await borrowedService.lendBook({
       bookId: book.id,
       userId: user.id,
