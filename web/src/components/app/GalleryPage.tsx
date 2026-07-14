@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Skeleton } from 'boneyard-js/react'
 import { BookDetailModal } from '@/components/app/BookDetailModal'
 import type { CatalogBook } from '@/components/app/BookDetailModal'
+import { PageShell } from '@/components/app/PageShell'
 import { ReturnBookButton } from '@/components/app/ReturnBookButton'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
@@ -92,9 +93,7 @@ export function GalleryPage({ onLogout }: GalleryPageProps) {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#241a10]">
-      <div aria-hidden className="tablet-texture pointer-events-none fixed inset-0" />
-
+    <PageShell className="flex min-h-screen flex-col overflow-x-hidden" overlayFixed>
       <div className="relative z-40 flex flex-shrink-0 flex-wrap items-center justify-end gap-3 px-6 pt-3 text-xs text-stone-300">
         {NAV_LINKS.map((link) => (
           <RoleGate key={link.to} roles={link.roles}>
@@ -147,7 +146,7 @@ export function GalleryPage({ onLogout }: GalleryPageProps) {
             />
             <PopoverContent
               align="start"
-              className="w-96 max-w-[90vw] border-amber-100/10 bg-[#1c130c] p-0 text-stone-100"
+              className="w-96 max-w-[90vw] border-amber-100/10 p-0 text-stone-100"
             >
               <Command className="bg-transparent">
                 <CommandList>
@@ -246,6 +245,6 @@ export function GalleryPage({ onLogout }: GalleryPageProps) {
         <BookDetailModal book={selectedBook} onClose={() => setSelectedBook(null)} />
       )}
       <ReturnBookButton />
-    </div>
+    </PageShell>
   )
 }

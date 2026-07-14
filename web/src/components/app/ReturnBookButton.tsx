@@ -55,7 +55,7 @@ export function ReturnBookButton() {
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md rounded-3xl border border-amber-100/10 bg-[#1c130c] p-6 shadow-[0_20px_60px_rgba(0,0,0,0.6)] sm:max-w-md">
+        <DialogContent className="max-w-md rounded-3xl border border-amber-100/10 p-6 shadow-[0_20px_60px_rgba(0,0,0,0.6)] sm:max-w-md">
           <DialogTitle render={<h2 className="font-display text-lg font-bold text-amber-50" />}>
             Return a book
           </DialogTitle>

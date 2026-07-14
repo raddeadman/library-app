@@ -191,7 +191,7 @@ function UserEditRow({ form, saving, saveError, onSave, onCancel }: UserEditRowP
                     <SelectTrigger className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60">
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent className="border-amber-100/10 bg-[#1c130c] text-stone-100">
+                    <SelectContent className="border-amber-100/10 text-stone-100">
                       {ROLES.map((r) => (
                         <SelectItem key={r} value={r}>
                           {r}

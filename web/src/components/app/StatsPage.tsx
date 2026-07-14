@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
-import { Link } from 'react-router-dom'
 import { Skeleton } from 'boneyard-js/react'
+import { BackLink, PageShell } from '@/components/app/PageShell'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { useBorrowedControllerFindAll } from '@/lib/api/generated/borrowed/borrowed'
 import type { BorrowedRecordDto } from '@/lib/api/generated/models'
@@ -76,19 +76,9 @@ export function StatsPage() {
   const mostBorrowed = useMemo(() => buildMostBorrowed(borrows), [borrows])
 
   return (
-    <div className="relative flex min-h-full flex-col overflow-hidden bg-[#241a10]">
-      <div aria-hidden className="tablet-texture pointer-events-none absolute inset-0" />
-
+    <PageShell className="flex min-h-full flex-col overflow-hidden">
       <div className="relative z-10 mx-auto w-full max-w-3xl px-6 pt-10 pb-24 sm:pt-14">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-400 transition hover:text-white"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="m15 18-6-6 6-6" />
-          </svg>
-          Back to the reading room
-        </Link>
+        <BackLink />
 
         <h1 className="font-display mt-6 bg-gradient-to-b from-amber-100 to-amber-200/70 bg-clip-text text-3xl font-bold tracking-tight text-transparent sm:text-4xl">
           Library Stats
@@ -180,6 +170,6 @@ export function StatsPage() {
           </div>
         )}
       </div>
-    </div>
+    </PageShell>
   )
 }

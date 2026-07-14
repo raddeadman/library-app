@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
+import { PageShell } from '@/components/app/PageShell'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -36,12 +37,7 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
   }
 
   return (
-    <div className="relative flex min-h-full flex-col items-center justify-center overflow-hidden bg-[#241a10] px-4">
-      <div
-        aria-hidden
-        className="tablet-texture pointer-events-none absolute inset-0"
-      />
-
+    <PageShell className="flex min-h-full flex-col items-center justify-center overflow-hidden px-4">
       <div className="relative z-10 w-full max-w-sm">
         <div className="mb-8 text-center">
           <p className="text-xs font-medium uppercase tracking-[0.35em] text-amber-300/70">Ex Libris</p>
@@ -103,6 +99,6 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
           admin / admin123 &middot; librarian / librarian123 &middot; user / user123
         </p>
       </div>
-    </div>
+    </PageShell>
   )
 }

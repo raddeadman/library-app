@@ -86,7 +86,7 @@ export function BookDetailModal({ book, onClose }: BookDetailModalProps) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md rounded-3xl border border-amber-100/10 bg-[#1c130c] p-6 shadow-[0_20px_60px_rgba(0,0,0,0.6)] sm:max-w-md">
+      <DialogContent className="max-w-md rounded-3xl border border-amber-100/10 p-6 shadow-[0_20px_60px_rgba(0,0,0,0.6)] sm:max-w-md">
         <div className="flex gap-4">
           <img
             src={coverUrl(book.isbn)}
@@ -197,7 +197,7 @@ export function BookDetailModal({ book, onClose }: BookDetailModalProps) {
                       </PopoverTrigger>
                       <PopoverContent
                         align="start"
-                        className="w-72 border-amber-100/10 bg-[#1c130c] p-0 text-stone-100"
+                        className="w-72 border-amber-100/10 p-0 text-stone-100"
                       >
                         <Command className="bg-transparent">
                           <CommandInput placeholder="Search borrowers…" className="text-stone-100" />
@@ -257,7 +257,7 @@ export function BookDetailModal({ book, onClose }: BookDetailModalProps) {
                         day: 'numeric',
                       })}
                     </PopoverTrigger>
-                    <PopoverContent align="start" className="w-auto border-amber-100/10 bg-[#1c130c] p-0">
+                    <PopoverContent align="start" className="w-auto border-amber-100/10 p-0">
                       <Calendar
                         mode="single"
                         selected={field.value}
