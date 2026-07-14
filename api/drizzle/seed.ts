@@ -1,12 +1,8 @@
 import 'dotenv/config';
-import * as bcrypt from 'bcrypt';
 import { eq } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { Pool } from 'pg';
 import { books, credentials, RoleName, roles, userRoles, users } from '../src/drizzle/schema';
-
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-const db = drizzle(pool, { schema: { books, credentials, roles, userRoles, users } });
+import { db } from '../src/elysia/db';
+import * as usersService from '../src/elysia/users/service';
 
 async function upsertRole(name: RoleName) {
   await db.insert(roles).values({ name }).onConflictDoNothing({ target: roles.name });
@@ -20,26 +16,25 @@ async function upsertUser(
   phone: string,
   username: string,
   password: string,
-  role: { id: string },
+  role: { id: string; name: RoleName },
 ) {
-  const [user] = await db
-    .insert(users)
-    .values({ name, email, phone })
-    .onConflictDoUpdate({ target: users.email, set: { phone } })
-    .returning();
+  const existing = await db.query.users.findFirst({ where: eq(users.email, email) });
+  if (!existing) {
+    return usersService.createUser({ name, email, phone, username, password, role: role.name });
+  }
 
-  const passwordHash = await bcrypt.hash(password, 10);
+  await db.update(users).set({ phone }).where(eq(users.id, existing.id));
+  const passwordHash = await usersService.hashPassword(password);
   await db
     .insert(credentials)
-    .values({ userId: user.id, username, passwordHash })
+    .values({ userId: existing.id, username, passwordHash })
     .onConflictDoUpdate({ target: credentials.userId, set: { username, passwordHash } });
-
   await db
     .insert(userRoles)
-    .values({ userId: user.id, roleId: role.id })
+    .values({ userId: existing.id, roleId: role.id })
     .onConflictDoNothing({ target: [userRoles.userId, userRoles.roleId] });
 
-  return user;
+  return existing;
 }
 
 // Mirrors web/src/data/books.ts — the ISBN catalog behind the circular gallery.
@@ -189,6 +184,4 @@ main()
     console.error(e);
     process.exit(1);
   })
-  .finally(async () => {
-    await pool.end();
-  });
+  .then(() => process.exit(0));
