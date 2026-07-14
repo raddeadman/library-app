@@ -24,7 +24,7 @@ import {
   useBooksControllerUpdate,
 } from '@/lib/api/generated/books/books'
 import type { BookDto } from '@/lib/api/generated/models'
-import { ApiError } from '@/lib/custom-fetch'
+import { getErrorMessage } from '@/lib/custom-fetch'
 import { useDebouncedValue } from '@/lib/useDebouncedValue'
 
 const bookSchema = z.object({
@@ -150,7 +150,7 @@ function BookEditRow({ form, saving, saveError, onSave, onCancel }: BookEditRowP
           </div>
           {saveError ? (
             <p className="text-sm text-red-400">
-              {saveError instanceof ApiError ? saveError.message : 'Could not save book'}
+              {getErrorMessage(saveError, 'Could not save book')}
             </p>
           ) : null}
           <div className="flex gap-2">
@@ -188,7 +188,7 @@ export function BooksTab() {
     error: queryError,
   } = useBooksControllerFindAll({ search: debouncedSearch || undefined })
   const books = data?.items ?? []
-  const error = queryError instanceof ApiError ? queryError.message : queryError ? 'Failed to load books' : null
+  const error = getErrorMessage(queryError, 'Failed to load books')
 
   const [editingId, setEditingId] = useState<string | null>(null)
   const [showAddForm, setShowAddForm] = useState(false)
@@ -307,7 +307,7 @@ export function BooksTab() {
           </div>
           {createMutation.error ? (
             <p className="text-sm text-red-400">
-              {createMutation.error instanceof ApiError ? createMutation.error.message : 'Could not add book'}
+              {getErrorMessage(createMutation.error, 'Could not add book')}
             </p>
           ) : null}
           <Button

@@ -188,6 +188,9 @@ class Title {
   textColor: string;
   font: string;
   mesh!: Mesh;
+  texture!: Texture;
+  program!: Program;
+  geometry!: Plane;
 
   constructor({ gl, plane, renderer, text, textColor = '#545050', font = '30px sans-serif' }: TitleProps) {
     autoBind(this);
@@ -202,8 +205,9 @@ class Title {
 
   createMesh() {
     const { texture, width, height } = createTextTexture(this.gl, this.text, this.font, this.textColor);
-    const geometry = new Plane(this.gl);
-    const program = new Program(this.gl, {
+    this.texture = texture;
+    this.geometry = new Plane(this.gl);
+    this.program = new Program(this.gl, {
       vertex: `
         attribute vec3 position;
         attribute vec2 uv;
@@ -228,13 +232,20 @@ class Title {
       uniforms: { tMap: { value: texture } },
       transparent: true
     });
-    this.mesh = new Mesh(this.gl, { geometry, program });
+    this.mesh = new Mesh(this.gl, { geometry: this.geometry, program: this.program });
     const aspect = width / height;
     const textHeightScaled = this.plane.scale.y * 0.15;
     const textWidthScaled = textHeightScaled * aspect;
     this.mesh.scale.set(textWidthScaled, textHeightScaled, 1);
     this.mesh.position.y = -this.plane.scale.y * 0.5 - textHeightScaled * 0.5 - 0.05;
     this.mesh.setParent(this.plane);
+  }
+
+  destroy() {
+    this.mesh?.setParent(null);
+    if (this.texture?.texture) this.gl.deleteTexture(this.texture.texture);
+    this.program?.remove();
+    this.geometry?.remove();
   }
 }
 
@@ -281,8 +292,11 @@ class Media {
   borderRadius: number;
   font?: string;
   program!: Program;
+  texture!: Texture;
   plane!: Mesh;
   title!: Title;
+  imageEl?: HTMLImageElement;
+  destroyed = false;
   padding!: number;
   width!: number;
   radius!: number;
@@ -326,7 +340,7 @@ class Media {
   }
 
   createShader() {
-    const texture = new Texture(this.gl, {
+    this.texture = new Texture(this.gl, {
       generateMipmaps: true
     });
     this.program = new Program(this.gl, {
@@ -378,7 +392,7 @@ class Media {
         }
       `,
       uniforms: {
-        tMap: { value: texture },
+        tMap: { value: this.texture },
         uPlaneSizes: { value: [0, 0] },
         uImageSizes: { value: [0, 0] },
         uBorderRadius: { value: this.borderRadius }
@@ -386,10 +400,12 @@ class Media {
       transparent: true
     });
     const img = new Image();
+    this.imageEl = img;
     img.crossOrigin = 'anonymous';
     img.src = this.image;
     img.onload = () => {
-      texture.image = img;
+      if (this.destroyed) return;
+      this.texture.image = img;
       this.program.uniforms.uImageSizes.value = [img.naturalWidth, img.naturalHeight];
     };
   }
@@ -411,6 +427,20 @@ class Media {
       textColor: this.textColor,
       font: this.font
     });
+  }
+
+  /** Frees GPU resources owned by this Media. Shared plane geometry is left alone. */
+  destroy() {
+    this.destroyed = true;
+    if (this.imageEl) {
+      this.imageEl.onload = null;
+      this.imageEl.src = '';
+      this.imageEl = undefined;
+    }
+    this.title?.destroy();
+    this.plane?.setParent(null);
+    if (this.texture?.texture) this.gl.deleteTexture(this.texture.texture);
+    this.program?.remove();
   }
 
   update(scroll: { current: number; last: number }) {
@@ -498,6 +528,10 @@ class App {
   viewport!: { width: number; height: number };
   raf: number = 0;
   onItemClick?: (item: GalleryItem) => void;
+  bend!: number;
+  textColor!: string;
+  borderRadius!: number;
+  font!: string;
 
   boundOnResize!: () => void;
   boundOnWheel!: (e: Event) => void;
@@ -531,6 +565,10 @@ class App {
     this.container = container;
     this.scrollSpeed = scrollSpeed;
     this.onItemClick = onItemClick;
+    this.bend = bend;
+    this.textColor = textColor;
+    this.borderRadius = borderRadius;
+    this.font = font;
     this.scroll = { ease: scrollEase, current: 0, target: 0, last: 0 };
     this.onCheckDebounce = debounce(this.onCheck.bind(this), 200);
     this.createRenderer();
@@ -541,6 +579,18 @@ class App {
     this.createMedias(items, bend, textColor, borderRadius, font);
     this.update();
     this.addEventListeners();
+  }
+
+  /**
+   * Swaps in a new item set (and bend) without tearing down the renderer,
+   * camera, or scroll state — avoids the WebGL context re-init "flash" that a
+   * full remount (or effect-driven destroy/recreate) causes on every filter
+   * keystroke settle.
+   */
+  setItems(items: GalleryItem[] | undefined, bend: number) {
+    this.bend = bend;
+    this.medias.forEach(media => media.destroy());
+    this.createMedias(items, bend, this.textColor, this.borderRadius, this.font);
   }
 
   createRenderer() {
@@ -836,6 +886,9 @@ class App {
     window.removeEventListener('touchstart', this.boundOnTouchDown);
     window.removeEventListener('touchmove', this.boundOnTouchMove);
     window.removeEventListener('touchend', this.boundOnTouchUp);
+    this.medias?.forEach(media => media.destroy());
+    this.medias = [];
+    this.planeGeometry?.remove();
     if (this.renderer && this.renderer.gl && this.renderer.gl.canvas.parentNode) {
       this.renderer.gl.canvas.parentNode.removeChild(this.renderer.gl.canvas as HTMLCanvasElement);
     }
@@ -873,18 +926,29 @@ export default function CircularGallery({
   onItemClick
 }: CircularGalleryProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const appRef = useRef<App>(undefined);
   const onItemClickRef = useRef(onItemClick);
   onItemClickRef.current = onItemClick;
+  // `items`/`bend` are applied in place by the effect below (they change
+  // together whenever the caller's filtered result set changes, e.g. on
+  // every debounced search-filter settle) — recreating the whole WebGL
+  // context for that would tear down and re-init the renderer/camera/scroll
+  // state, causing a visible "flash" and losing scroll position. Reading
+  // them from refs here keeps them out of the recreate effect's deps while
+  // still using the latest values whenever the App is (re)created.
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const bendRef = useRef(bend);
+  bendRef.current = bend;
 
   useEffect(() => {
     if (!containerRef.current) return;
-    let app: App | undefined;
     let isMounted = true;
     resolveFont(font, fontUrl).then(resolvedFont => {
       if (!isMounted || !containerRef.current) return;
-      app = new App(containerRef.current, {
-        items,
-        bend,
+      appRef.current = new App(containerRef.current, {
+        items: itemsRef.current,
+        bend: bendRef.current,
         textColor,
         borderRadius,
         font: resolvedFont,
@@ -895,9 +959,16 @@ export default function CircularGallery({
     });
     return () => {
       isMounted = false;
-      if (app) app.destroy();
+      appRef.current?.destroy();
+      appRef.current = undefined;
     };
-  }, [items, bend, textColor, borderRadius, font, fontUrl, scrollSpeed, scrollEase]);
+  }, [textColor, borderRadius, font, fontUrl, scrollSpeed, scrollEase]);
+
+  // Updates the existing App's medias in place — no renderer/camera teardown.
+  useEffect(() => {
+    appRef.current?.setItems(items, bend);
+  }, [items, bend]);
+
   return (
     <div
       className="w-full h-full overflow-hidden cursor-grab active:cursor-grabbing"

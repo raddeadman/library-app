@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
-import { Link } from 'react-router-dom'
 import { BookOpen, Check, ChevronsUpDown, Mail, Users as UsersIcon } from 'lucide-react'
+import { BackLink } from '@/components/app/PageShell'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
@@ -84,15 +84,7 @@ export function ComponentsPage() {
   return (
     <div className="relative flex min-h-full flex-col overflow-hidden bg-black">
       <div className="relative z-10 mx-auto w-full max-w-3xl px-6 pt-10 pb-24 sm:pt-14">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-400 transition hover:text-white"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="m15 18-6-6 6-6" />
-          </svg>
-          Back to the reading room
-        </Link>
+        <BackLink />
 
         <h1 className="font-display mt-6 bg-gradient-to-b from-amber-100 to-amber-200/70 bg-clip-text text-3xl font-bold tracking-tight text-transparent sm:text-4xl">
           Components
@@ -179,14 +171,14 @@ export function ComponentsPage() {
               selected={date}
               onSelect={setDate}
               captionLayout="dropdown"
-              className="rounded-xl border border-amber-100/10 bg-[#1c130c] p-0"
+              className="rounded-xl border border-amber-100/10 bg-popover p-0"
             />
           </Demo>
 
           <Demo name="Popover" description="Floating panel anchored to a trigger.">
             <Popover>
               <PopoverTrigger render={<Button variant="outline" />}>Open popover</PopoverTrigger>
-              <PopoverContent className="w-64 border-amber-100/10 bg-[#1c130c] text-sm text-stone-300">
+              <PopoverContent className="w-64 border-amber-100/10 text-sm text-stone-300">
                 Due-date pickers and comboboxes both build on this.
               </PopoverContent>
             </Popover>
@@ -205,7 +197,7 @@ export function ComponentsPage() {
                 {selectedBook}
                 <ChevronsUpDown className="size-4 text-stone-400" />
               </PopoverTrigger>
-              <PopoverContent align="start" className="w-64 border-amber-100/10 bg-[#1c130c] p-0">
+              <PopoverContent align="start" className="w-64 border-amber-100/10 p-0">
                 <Command>
                   <CommandInput placeholder="Search books…" className="text-stone-100" />
                   <CommandList>
@@ -252,7 +244,7 @@ export function ComponentsPage() {
           </Demo>
 
           <Demo name="Card" description="Container with header, content, and footer slots.">
-            <Card className="max-w-sm border-amber-100/10 bg-[#1c130c] text-stone-100">
+            <Card className="max-w-sm border-amber-100/10 text-stone-100">
               <CardHeader>
                 <CardTitle>Piranesi</CardTitle>
                 <CardDescription>Susanna Clarke</CardDescription>
@@ -293,7 +285,7 @@ export function ComponentsPage() {
               Open dialog
             </Button>
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-              <DialogContent className="max-w-sm rounded-3xl border border-amber-100/10 bg-[#1c130c] p-6">
+              <DialogContent className="max-w-sm rounded-3xl border border-amber-100/10 p-6">
                 <DialogTitle render={<h2 className="font-display text-lg font-bold text-amber-50" />}>
                   Confirm return
                 </DialogTitle>
@@ -315,7 +307,7 @@ export function ComponentsPage() {
               Open sheet
             </Button>
             <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-              <SheetContent side="right" className="border-amber-100/10 bg-[#1c130c] text-stone-100">
+              <SheetContent side="right" className="border-amber-100/10 text-stone-100">
                 <SheetHeader>
                   <SheetTitle className="text-amber-50">Filters</SheetTitle>
                   <SheetDescription className="text-stone-400">Narrow the catalog view.</SheetDescription>
@@ -326,7 +318,7 @@ export function ComponentsPage() {
 
           <Demo name="Sidebar" description="Collapsible nav rail, used on the admin page. Click the trigger to collapse it to icons.">
             <SidebarProvider className="relative h-64 items-stretch overflow-hidden rounded-xl border border-amber-100/10 bg-transparent text-stone-100">
-              <Sidebar className="border-amber-100/10 bg-[#1c130c] text-stone-100" collapsible="icon">
+              <Sidebar className="border-amber-100/10 text-stone-100" collapsible="icon">
                 <SidebarHeader className="text-sm font-medium text-stone-300">
                   <span className="group-data-[collapsible=icon]:hidden">Library</span>
                 </SidebarHeader>

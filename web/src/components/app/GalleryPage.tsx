@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { Skeleton } from 'boneyard-js/react'
 import { BookDetailModal } from '@/components/app/BookDetailModal'
 import type { CatalogBook } from '@/components/app/BookDetailModal'
+import { PageShell } from '@/components/app/PageShell'
 import { ReturnBookButton } from '@/components/app/ReturnBookButton'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
@@ -18,7 +19,7 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { coverUrl } from '@/data/books'
 import { useBooksControllerFindAll } from '@/lib/api/generated/books/books'
-import { ApiError } from '@/lib/custom-fetch'
+import { getErrorMessage } from '@/lib/custom-fetch'
 import { useDebouncedValue } from '@/lib/useDebouncedValue'
 import { Match, Switch } from '@/lib/control-flow'
 import { RoleGate } from '@/lib/role-gate'
@@ -67,8 +68,7 @@ export function GalleryPage({ onLogout }: GalleryPageProps) {
     error: catalogQueryError,
   } = useBooksControllerFindAll()
   const allBooks = data?.items ?? []
-  const catalogError =
-    catalogQueryError instanceof ApiError ? catalogQueryError.message : catalogQueryError ? 'Failed to load the catalog' : null
+  const catalogError = getErrorMessage(catalogQueryError, 'Failed to load the catalog')
 
   // Only books with an ISBN have a fetchable cover and a lend/detail flow keyed by isbn.
   const catalogBooks = useMemo(() => allBooks.filter((b): b is CatalogBook => !!b.isbn), [allBooks])
@@ -93,9 +93,7 @@ export function GalleryPage({ onLogout }: GalleryPageProps) {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-[#241a10]">
-      <div aria-hidden className="tablet-texture pointer-events-none fixed inset-0" />
-
+    <PageShell className="flex min-h-screen flex-col overflow-x-hidden" overlayFixed>
       <div className="relative z-40 flex flex-shrink-0 flex-wrap items-center justify-end gap-3 px-6 pt-3 text-xs text-stone-300">
         {NAV_LINKS.map((link) => (
           <RoleGate key={link.to} roles={link.roles}>
@@ -148,7 +146,7 @@ export function GalleryPage({ onLogout }: GalleryPageProps) {
             />
             <PopoverContent
               align="start"
-              className="w-96 max-w-[90vw] border-amber-100/10 bg-[#1c130c] p-0 text-stone-100"
+              className="w-96 max-w-[90vw] border-amber-100/10 p-0 text-stone-100"
             >
               <Command className="bg-transparent">
                 <CommandList>
@@ -202,7 +200,6 @@ export function GalleryPage({ onLogout }: GalleryPageProps) {
               </Match>
               <Match when={hasResults}>
                 <CircularGallery
-                  key={filteredBooks.map((b) => b.title).join('|')}
                   items={filteredBooks.map((b) => ({ image: coverUrl(b.isbn), text: b.title, id: b.id }))}
                   bend={Math.min(6, Math.max(1.5, 9 / Math.sqrt(Math.max(filteredBooks.length, 1))))}
                   borderRadius={0.06}
@@ -247,6 +244,6 @@ export function GalleryPage({ onLogout }: GalleryPageProps) {
         <BookDetailModal book={selectedBook} onClose={() => setSelectedBook(null)} />
       )}
       <ReturnBookButton />
-    </div>
+    </PageShell>
   )
 }

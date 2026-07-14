@@ -33,3 +33,13 @@ export async function customFetch<T>(url: string, options: RequestInit): Promise
   const text = await res.text()
   return (text ? JSON.parse(text) : undefined) as T
 }
+
+/**
+ * Maps a query/mutation `error` to a displayable message: the server-provided
+ * message for an `ApiError`, a generic `fallback` for any other truthy error,
+ * or `null` when there's no error to show.
+ */
+export function getErrorMessage(err: unknown, fallback: string): string | null {
+  if (err instanceof ApiError) return err.message
+  return err ? fallback : null
+}

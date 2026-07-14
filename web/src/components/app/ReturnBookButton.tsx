@@ -8,12 +8,15 @@ import {
   useBorrowedControllerFindMine,
   useBorrowedControllerReturnBook,
 } from '@/lib/api/generated/borrowed/borrowed'
-import { ApiError } from '@/lib/custom-fetch'
+import { dueDateOf } from '@/lib/date'
+import { getErrorMessage } from '@/lib/custom-fetch'
 
-function dueDate(dateBorrowed: string, borrowPeriod: number): string {
-  const due = new Date(dateBorrowed)
-  due.setDate(due.getDate() + borrowPeriod)
-  return due.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+function formatDueDate(dateBorrowed: string, borrowPeriod: number): string {
+  return dueDateOf({ dateBorrowed, borrowPeriod }).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
 }
 
 export function ReturnBookButton() {
@@ -52,7 +55,7 @@ export function ReturnBookButton() {
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md rounded-3xl border border-amber-100/10 bg-[#1c130c] p-6 shadow-[0_20px_60px_rgba(0,0,0,0.6)] sm:max-w-md">
+        <DialogContent className="max-w-md rounded-3xl border border-amber-100/10 p-6 shadow-[0_20px_60px_rgba(0,0,0,0.6)] sm:max-w-md">
           <DialogTitle render={<h2 className="font-display text-lg font-bold text-amber-50" />}>
             Return a book
           </DialogTitle>
@@ -66,7 +69,7 @@ export function ReturnBookButton() {
             )}
             {returnMutation.error ? (
               <p className="text-sm text-red-400">
-                {returnMutation.error instanceof ApiError ? returnMutation.error.message : 'Could not return this book'}
+                {getErrorMessage(returnMutation.error, 'Could not return this book')}
               </p>
             ) : null}
 
@@ -82,7 +85,7 @@ export function ReturnBookButton() {
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-stone-100">{b.book.title}</p>
-                    <p className="text-xs text-stone-500">Due {dueDate(b.dateBorrowed, b.borrowPeriod)}</p>
+                    <p className="text-xs text-stone-500">Due {formatDueDate(b.dateBorrowed, b.borrowPeriod)}</p>
                   </div>
                   <Button
                     type="button"

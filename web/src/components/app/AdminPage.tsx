@@ -1,5 +1,6 @@
 import { BarChart3, BookOpen, ChevronLeft, Users as UsersIcon } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { PageShell } from '@/components/app/PageShell'
 import { BooksTab } from '@/components/app/admin/BooksTab'
 import { UsersTab } from '@/components/app/admin/UsersTab'
 import {
@@ -38,11 +39,9 @@ export function AdminPage() {
   }
 
   return (
-    <div className="relative min-h-full bg-[#241a10]">
-      <div aria-hidden className="tablet-texture pointer-events-none fixed inset-0" />
-
+    <PageShell className="min-h-full" overlayFixed>
       <SidebarProvider className="relative z-10 min-h-full items-stretch bg-transparent text-stone-100">
-        <Sidebar className="border-amber-100/10 bg-[#1c130c] text-stone-100" collapsible="icon">
+        <Sidebar className="border-amber-100/10 text-stone-100" collapsible="icon">
           <SidebarHeader>
             <Link
               to="/"
@@ -101,6 +100,6 @@ export function AdminPage() {
           <div className="px-6 pt-8 pb-24">{tab === 'users' ? <UsersTab /> : <BooksTab />}</div>
         </SidebarInset>
       </SidebarProvider>
-    </div>
+    </PageShell>
   )
 }

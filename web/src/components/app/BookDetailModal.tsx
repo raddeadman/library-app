@@ -25,7 +25,7 @@ import { useBooksControllerFindByIsbn } from '@/lib/api/generated/books/books'
 import { useBorrowedControllerLend } from '@/lib/api/generated/borrowed/borrowed'
 import type { BookAvailabilityDto, BookDto } from '@/lib/api/generated/models'
 import { useUsersControllerFindBorrowers } from '@/lib/api/generated/users/users'
-import { ApiError } from '@/lib/custom-fetch'
+import { getErrorMessage } from '@/lib/custom-fetch'
 import { Show } from '@/lib/control-flow'
 import { useSession } from '@/lib/session'
 import { Role } from '@/lib/roles'
@@ -58,7 +58,7 @@ export function BookDetailModal({ book, onClose }: BookDetailModalProps) {
     isLoading: loadingStatus,
     refetch: refetchStatus,
   } = useBooksControllerFindByIsbn<BookAvailabilityDto, unknown>(book.isbn)
-  const statusError = statusQueryError instanceof ApiError ? statusQueryError.message : null
+  const statusError = getErrorMessage(statusQueryError, 'Could not check availability')
 
   const { data: borrowers = [] } = useUsersControllerFindBorrowers({ query: { enabled: canLend } })
 
@@ -86,7 +86,7 @@ export function BookDetailModal({ book, onClose }: BookDetailModalProps) {
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md rounded-3xl border border-amber-100/10 bg-[#1c130c] p-6 shadow-[0_20px_60px_rgba(0,0,0,0.6)] sm:max-w-md">
+      <DialogContent className="max-w-md rounded-3xl border border-amber-100/10 p-6 shadow-[0_20px_60px_rgba(0,0,0,0.6)] sm:max-w-md">
         <div className="flex gap-4">
           <img
             src={coverUrl(book.isbn)}
@@ -114,22 +114,18 @@ export function BookDetailModal({ book, onClose }: BookDetailModalProps) {
         </div>
 
         <div className="mt-5 rounded-2xl border border-amber-100/10 bg-amber-50/5 p-4">
+          {/*
+            No `name`/`fixture` here (unlike the other Skeleton usages in this
+            app) -- boneyard's capture only crawls the routes listed in
+            boneyard.config.json, and this modal only mounts when a user
+            clicks a book from the gallery, not on any of those routes. A
+            registered fixture would never actually get captured, so this
+            just uses the plain loading/fallback behavior instead of
+            carrying a dead reference to bones that don't exist.
+          */}
           <Skeleton
-            name="book-availability"
             loading={loadingStatus}
             fallback={<p className="text-sm text-stone-400">Checking availability…</p>}
-            fixture={
-              <div className="space-y-2">
-                <p className="text-sm">
-                  <span className="font-medium text-emerald-400">2 of 3 copies available</span>
-                </p>
-                <Progress
-                  value={66}
-                  aria-label="Copies available"
-                  className="[&_[data-slot=progress-track]]:bg-amber-50/10 [&_[data-slot=progress-indicator]]:bg-red-700"
-                />
-              </div>
-            }
           >
             {statusError && <p className="text-sm text-red-400">{statusError}</p>}
             {status && (
@@ -156,7 +152,7 @@ export function BookDetailModal({ book, onClose }: BookDetailModalProps) {
           {lendMutation.isSuccess && <p className="mt-2 text-sm text-emerald-400">Lent successfully.</p>}
           {lendMutation.error ? (
             <p className="mt-2 text-sm text-red-400">
-              {lendMutation.error instanceof ApiError ? lendMutation.error.message : 'Could not lend this book'}
+              {getErrorMessage(lendMutation.error, 'Could not lend this book')}
             </p>
           ) : null}
         </div>
@@ -197,7 +193,7 @@ export function BookDetailModal({ book, onClose }: BookDetailModalProps) {
                       </PopoverTrigger>
                       <PopoverContent
                         align="start"
-                        className="w-72 border-amber-100/10 bg-[#1c130c] p-0 text-stone-100"
+                        className="w-72 border-amber-100/10 p-0 text-stone-100"
                       >
                         <Command className="bg-transparent">
                           <CommandInput placeholder="Search borrowers…" className="text-stone-100" />
@@ -257,7 +253,7 @@ export function BookDetailModal({ book, onClose }: BookDetailModalProps) {
                         day: 'numeric',
                       })}
                     </PopoverTrigger>
-                    <PopoverContent align="start" className="w-auto border-amber-100/10 bg-[#1c130c] p-0">
+                    <PopoverContent align="start" className="w-auto border-amber-100/10 p-0">
                       <Calendar
                         mode="single"
                         selected={field.value}
