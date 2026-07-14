@@ -87,6 +87,42 @@ There is no backend test suite yet -- `pnpm -F api test` (`bun test`) exits non-
 - Forms use `react-hook-form` + `zod` + shadcn's `Field`/`FieldError` -- no per-field `useState`.
 - CORS origin allowlist, security headers, and Swagger (`/docs`) exposure are driven by `CORS_ORIGIN` and `NODE_ENV` -- see `api/src/elysia/index.ts`. The security headers replicate helmet's default set (the old Nest middleware) except Content-Security-Policy is skipped on `/docs`, since Scalar's UI loads its assets from a CDN that a default `script-src 'self'` CSP would block.
 
+## Performance optimization checklist
+
+Not yet implemented -- reference for future perf work, ordered by expected impact.
+
+**Backend, high priority**
+- Database indexing on frequently-queried columns (O(n) scan -> O(log n) lookup).
+- Caching layer (Redis/Memcached) for expensive queries and heavy computations.
+- Connection pooling -- avoid opening/closing a DB connection per request.
+- Async processing -- offload non-blocking work (email, PDF generation) to background workers/queues.
+
+**Backend, medium priority**
+- API response compression (Gzip/Brotli).
+- CDN + load balancing for static assets and geographic latency.
+- Query explain plans to find/rewrite slow SQL; read replicas for read-heavy workloads.
+- HTTP keep-alive to skip repeat TCP handshakes.
+
+**Backend, low priority (profile first)**
+- Code profiling to find actual CPU hotspots before optimizing.
+- Memory/data-structure tuning to cut footprint and GC pressure.
+- Binary serialization (protobuf/gRPC) if JSON overhead is a proven bottleneck.
+
+**Frontend, high priority**
+- JS/CSS/HTML minification + Gzip/Brotli on the server.
+- Image optimization -- WebP/AVIF, properly sized for viewport.
+- `Cache-Control` headers so returning users skip re-downloading static assets.
+- Critical CSS inlined for above-the-fold content.
+
+**Frontend, medium priority**
+- Code splitting -- ship only the JS a route needs.
+- Lazy-load below-the-fold images and non-critical third-party widgets.
+- Move scripts to end of `<body>` or use `defer`/`async` to avoid render-blocking.
+
+**Frontend, low priority**
+- `<link rel="preload">` / `rel="preconnect"` for known-important assets/origins.
+- Web Workers for heavy computation off the main thread.
+
 ## Rules
 
 - Don't commit `.env` (already gitignored) or weaken `JWT_SECRET`/`CORS_ORIGIN` defaults for convenience.
