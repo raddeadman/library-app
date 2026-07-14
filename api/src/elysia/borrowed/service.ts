@@ -1,5 +1,6 @@
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { books, borrowed, RoleName, users } from '../../drizzle/schema';
+import { hasAvailableCopies } from '../availability';
 import { db } from '../db';
 import {
   BadRequestError,
@@ -13,7 +14,7 @@ import {
   resolvePageSize,
 } from '../pagination';
 
-interface BorrowedRow {
+export interface BorrowedRow {
   id: string;
   bookUuid: string;
   userId: string;
@@ -38,7 +39,7 @@ interface BorrowedRow {
   };
 }
 
-function toBorrowedRecordDto(record: BorrowedRow) {
+export function toBorrowedRecordDto(record: BorrowedRow) {
   return {
     id: record.id,
     bookUuid: record.bookUuid,
@@ -114,11 +115,12 @@ export async function lendBook(dto: {
   borrowPeriod: number;
 }) {
   return db.transaction(async (tx) => {
-    // Book row lock and user existence run on separate connections (tx vs. pool) — genuinely
-    // concurrent, not just pipelined. The lock is what closes the lend race: a second concurrent
-    // lend blocks on `for('update')` until this transaction commits, then re-reads a fresh count.
+    // Both queries run inside the transaction (not one on the outer pool) so a
+    // single-connection engine like pglite doesn't deadlock against itself.
+    // The lock is what closes the lend race: a second concurrent lend blocks
+    // on `for('update')` until this transaction commits, then re-reads a fresh count.
     const [user, bookRows] = await Promise.all([
-      db.query.users.findFirst({ where: eq(users.id, dto.userId) }),
+      tx.query.users.findFirst({ where: eq(users.id, dto.userId) }),
       tx.select().from(books).where(eq(books.id, dto.bookId)).for('update'),
     ]);
     const book = bookRows[0];
@@ -131,7 +133,7 @@ export async function lendBook(dto: {
       .where(
         and(eq(borrowed.bookUuid, dto.bookId), isNull(borrowed.returnedAt)),
       );
-    if (activeBorrows >= book.copies) {
+    if (!hasAvailableCopies(book.copies, activeBorrows)) {
       throw new BadRequestError(`No copies of "${book.title}" available`);
     }
 

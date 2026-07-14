@@ -1,5 +1,12 @@
+import * as bcrypt from 'bcrypt';
 import { asc, eq } from 'drizzle-orm';
-import { RoleName, roles, userRoles, users } from '../../drizzle/schema';
+import {
+  credentials,
+  RoleName,
+  roles,
+  userRoles,
+  users,
+} from '../../drizzle/schema';
 import { db } from '../db';
 import { BadRequestError, ResourceNotFoundError } from '../errors';
 import {
@@ -43,6 +50,53 @@ async function findRawUserOrThrow(id: string) {
 
 export async function findUserOrThrow(id: string) {
   return toUserDto(await findRawUserOrThrow(id));
+}
+
+// A real bcrypt cost factor is deliberately slow; test/setup.ts drops it via
+// BCRYPT_ROUNDS so factory-created users don't dominate test runtime.
+export async function hashPassword(password: string) {
+  const rounds = Number(process.env.BCRYPT_ROUNDS ?? 10);
+  return bcrypt.hash(password, rounds);
+}
+
+// The one place a user + credentials + role get created -- the factory helper,
+// drizzle/seed.ts, and any future register endpoint all call this instead of
+// each doing their own raw inserts.
+export async function createUser(dto: {
+  name: string;
+  email: string;
+  phone?: string;
+  username: string;
+  password: string;
+  role: RoleName;
+}) {
+  const roleRecord = await db.query.roles.findFirst({
+    where: eq(roles.name, dto.role),
+  });
+  if (!roleRecord)
+    throw new ResourceNotFoundError(`Role ${dto.role} not found`);
+
+  const passwordHash = await hashPassword(dto.password);
+
+  const created = await db.transaction(async (tx) => {
+    const [user] = await tx
+      .insert(users)
+      .values({
+        name: dto.name,
+        email: dto.email,
+        ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
+      })
+      .returning();
+    await tx
+      .insert(credentials)
+      .values({ userId: user.id, username: dto.username, passwordHash });
+    await tx
+      .insert(userRoles)
+      .values({ userId: user.id, roleId: roleRecord.id });
+    return user;
+  });
+
+  return findUserOrThrow(created.id);
 }
 
 export function findBorrowers() {
