@@ -32,8 +32,7 @@ import {
 } from '@/lib/api/generated/users/users'
 import type { UserDto } from '@/lib/api/generated/models'
 import { ApiError } from '@/lib/custom-fetch'
-
-const ROLES = ['ADMIN', 'LIBRARIAN', 'USER'] as const
+import { Role, ROLES } from '@/lib/roles'
 
 const editUserSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -54,7 +53,7 @@ const FIXTURE_USERS: UserDto[] = [
     phone: '555-0100',
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
-    roles: [{ id: 'fixture-role-1', userId: 'fixture-1', roleId: 'fixture-role', role: { id: 'fixture-role', name: 'USER' } }],
+    roles: [{ id: 'fixture-role-1', userId: 'fixture-1', roleId: 'fixture-role', role: { id: 'fixture-role', name: Role.USER } }],
   },
   {
     id: 'fixture-2',
@@ -63,7 +62,7 @@ const FIXTURE_USERS: UserDto[] = [
     phone: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
-    roles: [{ id: 'fixture-role-2', userId: 'fixture-2', roleId: 'fixture-role', role: { id: 'fixture-role', name: 'LIBRARIAN' } }],
+    roles: [{ id: 'fixture-role-2', userId: 'fixture-2', roleId: 'fixture-role', role: { id: 'fixture-role', name: Role.LIBRARIAN } }],
   },
   {
     id: 'fixture-3',
@@ -72,7 +71,7 @@ const FIXTURE_USERS: UserDto[] = [
     phone: '555-0102',
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
-    roles: [{ id: 'fixture-role-3', userId: 'fixture-3', roleId: 'fixture-role', role: { id: 'fixture-role', name: 'ADMIN' } }],
+    roles: [{ id: 'fixture-role-3', userId: 'fixture-3', roleId: 'fixture-role', role: { id: 'fixture-role', name: Role.ADMIN } }],
   },
 ]
 
@@ -254,7 +253,7 @@ export function UsersTab() {
 
   const form = useForm<EditUserFormValues>({
     resolver: zodResolver(editUserSchema),
-    defaultValues: { name: '', email: '', phone: '', role: 'USER' },
+    defaultValues: { name: '', email: '', phone: '', role: Role.USER },
   })
 
   function startEdit(user: UserDto) {
@@ -263,7 +262,7 @@ export function UsersTab() {
       name: user.name,
       email: user.email,
       phone: user.phone ?? '',
-      role: (user.roles[0]?.role.name ?? 'USER') as EditUserFormValues['role'],
+      role: (user.roles[0]?.role.name ?? Role.USER) as EditUserFormValues['role'],
     })
   }
 

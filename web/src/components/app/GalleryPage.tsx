@@ -18,10 +18,13 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { coverUrl } from '@/data/books'
 import { useBooksControllerFindAll } from '@/lib/api/generated/books/books'
-import type { LoginResponseDto } from '@/lib/api/generated/models'
 import { ApiError } from '@/lib/custom-fetch'
 import { useDebouncedValue } from '@/lib/useDebouncedValue'
 import { Match, Switch } from '@/lib/control-flow'
+import { RoleGate } from '@/lib/role-gate'
+import { useSession } from '@/lib/session'
+import { ADMIN_ROLES, STAFF_ROLES } from '@/lib/roles'
+import type { RoleName } from '@/lib/roles'
 
 const MAX_DEFAULT_BOOKS = 12
 const MAX_SUGGESTIONS = 8
@@ -35,18 +38,28 @@ const FIXTURE_GALLERY_ITEMS = [
 ]
 
 interface GalleryPageProps {
-  session: LoginResponseDto
   onLogout: () => void
 }
 
-export function GalleryPage({ session, onLogout }: GalleryPageProps) {
+const NAV_LINK_CLASS = buttonVariants({
+  variant: 'outline',
+  className:
+    'h-auto rounded-full border-amber-100/10 bg-amber-50/5 px-3 py-1.5 font-medium text-stone-200 hover:bg-amber-50/10 hover:text-white',
+})
+
+const NAV_LINKS: { to: string; label: string; roles: RoleName[] }[] = [
+  { to: '/borrow-list', label: 'Circulation desk', roles: STAFF_ROLES },
+  { to: '/calendar', label: 'Due calendar', roles: STAFF_ROLES },
+  { to: '/admin', label: 'Administration', roles: ADMIN_ROLES },
+  { to: '/components', label: 'Components', roles: ADMIN_ROLES },
+]
+
+export function GalleryPage({ onLogout }: GalleryPageProps) {
+  const { session } = useSession()
   const [searchQuery, setSearchQuery] = useState('')
   const debouncedSearchQuery = useDebouncedValue(searchQuery, 1000)
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const [selectedBook, setSelectedBook] = useState<CatalogBook | null>(null)
-
-  const isAdmin = session.user.roles.includes('ADMIN')
-  const isStaff = isAdmin || session.user.roles.includes('LIBRARIAN')
 
   const {
     data,
@@ -84,54 +97,13 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
       <div aria-hidden className="tablet-texture pointer-events-none fixed inset-0" />
 
       <div className="relative z-40 flex flex-shrink-0 flex-wrap items-center justify-end gap-3 px-6 pt-3 text-xs text-stone-300">
-        {isStaff && (
-          <Link
-            to="/borrow-list"
-            className={buttonVariants({
-              variant: 'outline',
-              className:
-                'h-auto rounded-full border-amber-100/10 bg-amber-50/5 px-3 py-1.5 font-medium text-stone-200 hover:bg-amber-50/10 hover:text-white',
-            })}
-          >
-            Circulation desk
-          </Link>
-        )}
-        {isStaff && (
-          <Link
-            to="/calendar"
-            className={buttonVariants({
-              variant: 'outline',
-              className:
-                'h-auto rounded-full border-amber-100/10 bg-amber-50/5 px-3 py-1.5 font-medium text-stone-200 hover:bg-amber-50/10 hover:text-white',
-            })}
-          >
-            Due calendar
-          </Link>
-        )}
-        {isAdmin && (
-          <Link
-            to="/admin"
-            className={buttonVariants({
-              variant: 'outline',
-              className:
-                'h-auto rounded-full border-amber-100/10 bg-amber-50/5 px-3 py-1.5 font-medium text-stone-200 hover:bg-amber-50/10 hover:text-white',
-            })}
-          >
-            Administration
-          </Link>
-        )}
-        {isAdmin && (
-          <Link
-            to="/components"
-            className={buttonVariants({
-              variant: 'outline',
-              className:
-                'h-auto rounded-full border-amber-100/10 bg-amber-50/5 px-3 py-1.5 font-medium text-stone-200 hover:bg-amber-50/10 hover:text-white',
-            })}
-          >
-            Components
-          </Link>
-        )}
+        {NAV_LINKS.map((link) => (
+          <RoleGate key={link.to} roles={link.roles}>
+            <Link to={link.to} className={NAV_LINK_CLASS}>
+              {link.label}
+            </Link>
+          </RoleGate>
+        ))}
         <span>
           Signed in as <span className="text-white">{session.user.name}</span>{' '}
           <span className="text-stone-400">({session.user.roles.join(', ')})</span>
@@ -272,11 +244,7 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
       </footer>
 
       {selectedBook && (
-        <BookDetailModal
-          book={selectedBook}
-          onClose={() => setSelectedBook(null)}
-          session={{ roles: session.user.roles }}
-        />
+        <BookDetailModal book={selectedBook} onClose={() => setSelectedBook(null)} />
       )}
       <ReturnBookButton />
     </div>
