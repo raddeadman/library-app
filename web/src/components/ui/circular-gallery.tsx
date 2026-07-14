@@ -188,6 +188,9 @@ class Title {
   textColor: string;
   font: string;
   mesh!: Mesh;
+  texture!: Texture;
+  program!: Program;
+  geometry!: Plane;
 
   constructor({ gl, plane, renderer, text, textColor = '#545050', font = '30px sans-serif' }: TitleProps) {
     autoBind(this);
@@ -202,8 +205,9 @@ class Title {
 
   createMesh() {
     const { texture, width, height } = createTextTexture(this.gl, this.text, this.font, this.textColor);
-    const geometry = new Plane(this.gl);
-    const program = new Program(this.gl, {
+    this.texture = texture;
+    this.geometry = new Plane(this.gl);
+    this.program = new Program(this.gl, {
       vertex: `
         attribute vec3 position;
         attribute vec2 uv;
@@ -228,13 +232,20 @@ class Title {
       uniforms: { tMap: { value: texture } },
       transparent: true
     });
-    this.mesh = new Mesh(this.gl, { geometry, program });
+    this.mesh = new Mesh(this.gl, { geometry: this.geometry, program: this.program });
     const aspect = width / height;
     const textHeightScaled = this.plane.scale.y * 0.15;
     const textWidthScaled = textHeightScaled * aspect;
     this.mesh.scale.set(textWidthScaled, textHeightScaled, 1);
     this.mesh.position.y = -this.plane.scale.y * 0.5 - textHeightScaled * 0.5 - 0.05;
     this.mesh.setParent(this.plane);
+  }
+
+  destroy() {
+    this.mesh?.setParent(null);
+    if (this.texture?.texture) this.gl.deleteTexture(this.texture.texture);
+    this.program?.remove();
+    this.geometry?.remove();
   }
 }
 
@@ -281,8 +292,11 @@ class Media {
   borderRadius: number;
   font?: string;
   program!: Program;
+  texture!: Texture;
   plane!: Mesh;
   title!: Title;
+  imageEl?: HTMLImageElement;
+  destroyed = false;
   padding!: number;
   width!: number;
   radius!: number;
@@ -326,7 +340,7 @@ class Media {
   }
 
   createShader() {
-    const texture = new Texture(this.gl, {
+    this.texture = new Texture(this.gl, {
       generateMipmaps: true
     });
     this.program = new Program(this.gl, {
@@ -378,7 +392,7 @@ class Media {
         }
       `,
       uniforms: {
-        tMap: { value: texture },
+        tMap: { value: this.texture },
         uPlaneSizes: { value: [0, 0] },
         uImageSizes: { value: [0, 0] },
         uBorderRadius: { value: this.borderRadius }
@@ -386,10 +400,12 @@ class Media {
       transparent: true
     });
     const img = new Image();
+    this.imageEl = img;
     img.crossOrigin = 'anonymous';
     img.src = this.image;
     img.onload = () => {
-      texture.image = img;
+      if (this.destroyed) return;
+      this.texture.image = img;
       this.program.uniforms.uImageSizes.value = [img.naturalWidth, img.naturalHeight];
     };
   }
@@ -411,6 +427,20 @@ class Media {
       textColor: this.textColor,
       font: this.font
     });
+  }
+
+  /** Frees GPU resources owned by this Media. Shared plane geometry is left alone. */
+  destroy() {
+    this.destroyed = true;
+    if (this.imageEl) {
+      this.imageEl.onload = null;
+      this.imageEl.src = '';
+      this.imageEl = undefined;
+    }
+    this.title?.destroy();
+    this.plane?.setParent(null);
+    if (this.texture?.texture) this.gl.deleteTexture(this.texture.texture);
+    this.program?.remove();
   }
 
   update(scroll: { current: number; last: number }) {
@@ -559,7 +589,7 @@ class App {
    */
   setItems(items: GalleryItem[] | undefined, bend: number) {
     this.bend = bend;
-    this.medias.forEach(media => media.plane.setParent(null));
+    this.medias.forEach(media => media.destroy());
     this.createMedias(items, bend, this.textColor, this.borderRadius, this.font);
   }
 
@@ -856,6 +886,9 @@ class App {
     window.removeEventListener('touchstart', this.boundOnTouchDown);
     window.removeEventListener('touchmove', this.boundOnTouchMove);
     window.removeEventListener('touchend', this.boundOnTouchUp);
+    this.medias?.forEach(media => media.destroy());
+    this.medias = [];
+    this.planeGeometry?.remove();
     if (this.renderer && this.renderer.gl && this.renderer.gl.canvas.parentNode) {
       this.renderer.gl.canvas.parentNode.removeChild(this.renderer.gl.canvas as HTMLCanvasElement);
     }
