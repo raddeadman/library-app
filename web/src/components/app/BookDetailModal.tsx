@@ -27,6 +27,8 @@ import type { BookAvailabilityDto, BookDto } from '@/lib/api/generated/models'
 import { useUsersControllerFindBorrowers } from '@/lib/api/generated/users/users'
 import { ApiError } from '@/lib/custom-fetch'
 import { Show } from '@/lib/control-flow'
+import { useSession } from '@/lib/session'
+import { Role } from '@/lib/roles'
 
 const lendSchema = z.object({
   userId: z.string().min(1, 'Select a borrower'),
@@ -42,11 +44,11 @@ export type CatalogBook = BookDto & { isbn: string }
 interface BookDetailModalProps {
   book: CatalogBook
   onClose: () => void
-  session: { roles: string[] }
 }
 
-export function BookDetailModal({ book, onClose, session }: BookDetailModalProps) {
-  const canLend = session.roles.includes('LIBRARIAN') || session.roles.includes('ADMIN')
+export function BookDetailModal({ book, onClose }: BookDetailModalProps) {
+  const { hasRole } = useSession()
+  const canLend = hasRole(Role.LIBRARIAN, Role.ADMIN)
   const [borrowerOpen, setBorrowerOpen] = useState(false)
   const [dueDateOpen, setDueDateOpen] = useState(false)
 
