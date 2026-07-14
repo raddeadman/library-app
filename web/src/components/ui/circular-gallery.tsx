@@ -10,7 +10,9 @@ interface GalleryItem {
 }
 
 const CLICK_MOVE_THRESHOLD = 6;
-const HEIGHT_RATIO = 0.68;
+// Fraction of the gallery canvas height each book occupies (title sits below).
+// ~0.78 fills most of a ~50vh gallery without clipping titles.
+const HEIGHT_RATIO = 0.78;
 const BOOK_ASPECT = 933 / 1200;
 
 function debounce<T extends (...args: any[]) => void>(func: T, wait: number) {
@@ -471,18 +473,18 @@ class Media {
         this.plane.program.uniforms.uViewportSizes.value = [this.viewport.width, this.viewport.height];
       }
     }
-    // Size the book relative to *this container's own* rendered height, never
-    // an absolute viewport fraction — the canvas can only ever draw within its
-    // own box, so anything sized off the wider page just gets clipped the
-    // moment the container ends up shorter than that target.
-    // viewport.height maps 1:1 to screen.height by construction (that's how
-    // the camera's viewport was derived), so this ratio is exactly the
-    // fraction of the container's pixel height the book will occupy, with
-    // room left under it for the title.
-    this.plane.scale.y = this.viewport.height * HEIGHT_RATIO;
+    // Size the book relative to *this container's own* rendered size, never
+    // an absolute page fraction — the canvas can only ever draw within its
+    // own box. Prefer height-based sizing, but cap by width so neighboring
+    // books stay in the horizontal FOV (a tall flex gallery otherwise makes
+    // height-driven books so wide that only the front cover is visible).
+    const heightBased = this.viewport.height * HEIGHT_RATIO;
+    const visibleAcross = 2.6; // centre + partial peek on each side
+    const widthBased = (this.viewport.width * 0.92) / (visibleAcross * BOOK_ASPECT);
+    this.plane.scale.y = Math.min(heightBased, widthBased);
     this.plane.scale.x = this.plane.scale.y * BOOK_ASPECT;
     this.plane.program.uniforms.uPlaneSizes.value = [this.plane.scale.x, this.plane.scale.y];
-    this.padding = 2;
+    this.padding = this.plane.scale.x * 0.2;
     this.width = this.plane.scale.x + this.padding;
     // Radius so the ring's circumference roughly matches the items' combined
     // width; `bend` scales it directly (bigger bend = tighter/smaller circle),
@@ -539,6 +541,7 @@ class App {
   boundOnTouchMove!: (e: MouseEvent | TouchEvent) => void;
   boundOnTouchUp!: (e: MouseEvent | TouchEvent) => void;
   boundOnKeyDown!: (e: KeyboardEvent) => void;
+  resizeObserver?: ResizeObserver;
 
   isDown: boolean = false;
   start: number = 0;
@@ -859,6 +862,10 @@ class App {
     this.boundOnKeyDown = this.onKeyDown.bind(this);
 
     window.addEventListener('resize', this.boundOnResize);
+    // Flex/skeleton parents often settle height after first paint — remeasure
+    // when the container box changes so books aren't stuck at a tiny size.
+    this.resizeObserver = new ResizeObserver(() => this.onResize());
+    this.resizeObserver.observe(this.container);
     this.container.addEventListener('mousewheel', this.boundOnWheel, { passive: false });
     this.container.addEventListener('wheel', this.boundOnWheel, { passive: false });
     window.addEventListener('mousedown', this.boundOnTouchDown);
@@ -877,6 +884,8 @@ class App {
 
   destroy() {
     window.cancelAnimationFrame(this.raf);
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = undefined;
     window.removeEventListener('resize', this.boundOnResize);
     this.container.removeEventListener('mousewheel', this.boundOnWheel);
     this.container.removeEventListener('wheel', this.boundOnWheel);
@@ -971,7 +980,10 @@ export default function CircularGallery({
 
   return (
     <div
-      className="w-full h-full overflow-hidden cursor-grab active:cursor-grabbing"
+      // Absolute so size comes from the sized ancestor (Skeleton/box), not the
+      // intermediate boneyard content wrapper which has no explicit height —
+      // `h-full` there collapses and makes the WebGL books tiny.
+      className="absolute inset-0 h-full w-full cursor-grab overflow-hidden active:cursor-grabbing"
       ref={containerRef}
       tabIndex={0}
       role="region"
