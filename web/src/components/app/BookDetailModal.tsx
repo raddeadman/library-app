@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { CalendarIcon, Check, ChevronsUpDown } from 'lucide-react'
 import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
+import { Skeleton } from 'boneyard-js/react'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import {
@@ -110,28 +111,45 @@ export function BookDetailModal({ book, onClose, session }: BookDetailModalProps
         </div>
 
         <div className="mt-5 rounded-2xl border border-amber-100/10 bg-amber-50/5 p-4">
-          {loadingStatus && <p className="text-sm text-stone-400">Checking availability…</p>}
-          {statusError && <p className="text-sm text-red-400">{statusError}</p>}
-          {status && !loadingStatus && (
-            <div className="space-y-2">
-              <p className="text-sm">
-                {status.availableCopies > 0 ? (
-                  <span className="font-medium text-emerald-400">
-                    {status.availableCopies} of {status.copies} {status.copies === 1 ? 'copy' : 'copies'} available
-                  </span>
-                ) : (
-                  <span className="font-medium text-amber-400">
-                    All {status.copies} {status.copies === 1 ? 'copy is' : 'copies are'} currently borrowed
-                  </span>
-                )}
-              </p>
-              <Progress
-                value={(status.availableCopies / status.copies) * 100}
-                aria-label="Copies available"
-                className="[&_[data-slot=progress-track]]:bg-amber-50/10 [&_[data-slot=progress-indicator]]:bg-red-700"
-              />
-            </div>
-          )}
+          <Skeleton
+            name="book-availability"
+            loading={loadingStatus}
+            fallback={<p className="text-sm text-stone-400">Checking availability…</p>}
+            fixture={
+              <div className="space-y-2">
+                <p className="text-sm">
+                  <span className="font-medium text-emerald-400">2 of 3 copies available</span>
+                </p>
+                <Progress
+                  value={66}
+                  aria-label="Copies available"
+                  className="[&_[data-slot=progress-track]]:bg-amber-50/10 [&_[data-slot=progress-indicator]]:bg-red-700"
+                />
+              </div>
+            }
+          >
+            {statusError && <p className="text-sm text-red-400">{statusError}</p>}
+            {status && (
+              <div className="space-y-2">
+                <p className="text-sm">
+                  {status.availableCopies > 0 ? (
+                    <span className="font-medium text-emerald-400">
+                      {status.availableCopies} of {status.copies} {status.copies === 1 ? 'copy' : 'copies'} available
+                    </span>
+                  ) : (
+                    <span className="font-medium text-amber-400">
+                      All {status.copies} {status.copies === 1 ? 'copy is' : 'copies are'} currently borrowed
+                    </span>
+                  )}
+                </p>
+                <Progress
+                  value={(status.availableCopies / status.copies) * 100}
+                  aria-label="Copies available"
+                  className="[&_[data-slot=progress-track]]:bg-amber-50/10 [&_[data-slot=progress-indicator]]:bg-red-700"
+                />
+              </div>
+            )}
+          </Skeleton>
           {lendMutation.isSuccess && <p className="mt-2 text-sm text-emerald-400">Lent successfully.</p>}
           {lendMutation.error ? (
             <p className="mt-2 text-sm text-red-400">

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { BookOpen } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { Skeleton } from 'boneyard-js/react'
 import { BookDetailModal } from '@/components/app/BookDetailModal'
 import type { CatalogBook } from '@/components/app/BookDetailModal'
 import { ReturnBookButton } from '@/components/app/ReturnBookButton'
@@ -23,6 +24,14 @@ import { useDebouncedValue } from '@/lib/useDebouncedValue'
 
 const MAX_DEFAULT_BOOKS = 12
 const MAX_SUGGESTIONS = 8
+
+// Rendered only while boneyard's capture browser snapshots this component
+// (the real catalog query can't resolve during that pass).
+const FIXTURE_GALLERY_ITEMS = [
+  { image: coverUrl('9780000000001'), text: 'Sample Title', id: 'fixture-1' },
+  { image: coverUrl('9780000000002'), text: 'Another Sample', id: 'fixture-2' },
+  { image: coverUrl('9780000000003'), text: 'Third Sample', id: 'fixture-3' },
+]
 
 interface GalleryPageProps {
   session: LoginResponseDto
@@ -195,16 +204,28 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
         </div>
 
         <div className="mt-6">
-          {loadingCatalog ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-              <p className="text-sm text-stone-300">Loading the catalog…</p>
-            </div>
-          ) : catalogError ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-              <p className="text-sm text-red-400">{catalogError}</p>
-            </div>
-          ) : hasResults ? (
-            <div className="relative h-72 w-full">
+          <Skeleton
+            name="catalog-gallery"
+            loading={loadingCatalog}
+            className="relative block h-72 w-full"
+            fallback={<div className="h-72 w-full rounded-2xl bg-amber-50/5" />}
+            fixture={
+              <CircularGallery
+                items={FIXTURE_GALLERY_ITEMS}
+                bend={3}
+                borderRadius={0.06}
+                textColor="#ffffff"
+                font="600 24px Playfair Display, serif"
+                scrollSpeed={2}
+                scrollEase={0.05}
+              />
+            }
+          >
+            {catalogError ? (
+              <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
+                <p className="text-sm text-red-400">{catalogError}</p>
+              </div>
+            ) : hasResults ? (
               <CircularGallery
                 key={filteredBooks.map((b) => b.title).join('|')}
                 items={filteredBooks.map((b) => ({ image: coverUrl(b.isbn), text: b.title, id: b.id }))}
@@ -219,16 +240,16 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
                   if (book) openBook(book)
                 }}
               />
-            </div>
-          ) : (
-            <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-              <span className="text-2xl">🔍</span>
-              <p className="text-lg font-medium text-white">No books found</p>
-              <p className="text-sm text-stone-300">
-                Nothing matches &ldquo;{searchQuery}&rdquo; — try another title.
-              </p>
-            </div>
-          )}
+            ) : (
+              <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
+                <span className="text-2xl">🔍</span>
+                <p className="text-lg font-medium text-white">No books found</p>
+                <p className="text-sm text-stone-300">
+                  Nothing matches &ldquo;{searchQuery}&rdquo; — try another title.
+                </p>
+              </div>
+            )}
+          </Skeleton>
         </div>
       </main>
 

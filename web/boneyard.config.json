@@ -1,0 +1,23 @@
+{
+  "out": "./src/bones",
+  "breakpoints": [390, 768, 1280],
+  "animate": "shimmer",
+  "color": "#f0f0f0",
+  "darkColor": "#2a2118",
+  "shimmerColor": "#f7f7f7",
+  "darkShimmerColor": "#3a2f22",
+  "routes": ["/", "/admin?tab=users", "/admin?tab=books", "/stats"],
+  "resolveEnvVars": true,
+  "auth": {
+    "cookies": [
+      {
+        "name": "access_token",
+        "value": "env[BONEYARD_AUTH_TOKEN]",
+        "domain": "localhost",
+        "path": "/",
+        "httpOnly": true,
+        "sameSite": "Lax"
+      }
+    ]
+  }
+}

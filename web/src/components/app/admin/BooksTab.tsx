@@ -3,10 +3,10 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
+import { Skeleton } from 'boneyard-js/react'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
   TableBody,
@@ -35,6 +35,52 @@ const bookSchema = z.object({
 type BookFormValues = z.infer<typeof bookSchema>
 
 const EMPTY_BOOK_FORM: BookFormValues = { title: '', author: '', isbn: '', copies: 1 }
+
+// Rendered only while boneyard's capture browser snapshots this table
+// (the real books query can't resolve during that pass).
+const FIXTURE_BOOKS: BookDto[] = [
+  { id: 'fixture-1', title: 'Sample Title One', author: 'Sample Author', isbn: '9780000000001', copies: 3, createdAt: '2026-01-01T00:00:00.000Z' },
+  { id: 'fixture-2', title: 'Sample Title Two', author: 'Sample Author', isbn: '9780000000002', copies: 1, createdAt: '2026-01-01T00:00:00.000Z' },
+  { id: 'fixture-3', title: 'Sample Title Three', author: 'Sample Author', isbn: null, copies: 5, createdAt: '2026-01-01T00:00:00.000Z' },
+]
+
+function BooksFixtureTable() {
+  return (
+    <div className="max-h-[28rem] overflow-y-auto rounded-2xl border border-amber-100/10">
+      <Table>
+        <TableHeader>
+          <TableRow className="border-amber-100/10 hover:bg-transparent">
+            <TableHead className="text-stone-400">Title</TableHead>
+            <TableHead className="text-stone-400">Author</TableHead>
+            <TableHead className="text-stone-400">ISBN</TableHead>
+            <TableHead className="text-stone-400">Copies</TableHead>
+            <TableHead className="text-right text-stone-400">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {FIXTURE_BOOKS.map((book) => (
+            <TableRow key={book.id} className="border-amber-100/10 hover:bg-amber-50/5">
+              <TableCell className="font-medium text-stone-100">{book.title}</TableCell>
+              <TableCell className="text-stone-400">{book.author}</TableCell>
+              <TableCell className="text-stone-400">{book.isbn ?? '—'}</TableCell>
+              <TableCell className="text-stone-400">{book.copies}</TableCell>
+              <TableCell className="text-right">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="h-auto bg-amber-50/10 px-3 py-1.5 text-xs font-medium text-stone-100 hover:bg-amber-50/20"
+                >
+                  Edit
+                </Button>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
 
 export function BooksTab() {
   const queryClient = useQueryClient()
@@ -180,21 +226,26 @@ export function BooksTab() {
       )}
 
       <div className="mt-6">
-        {loading && (
-          <div className="space-y-3">
-            <Skeleton className="h-14 w-full bg-amber-50/5" />
-            <Skeleton className="h-14 w-full bg-amber-50/5" />
-            <Skeleton className="h-14 w-full bg-amber-50/5" />
-          </div>
-        )}
-        {error && <p className="text-sm text-red-400">{error}</p>}
-        {!loading && !error && books.length === 0 && (
-          <p className="text-sm text-stone-500">No books match your search.</p>
-        )}
+        <Skeleton
+          name="admin-books-table"
+          loading={loading}
+          fallback={
+            <div className="space-y-3">
+              <div className="h-14 w-full rounded-xl bg-amber-50/5" />
+              <div className="h-14 w-full rounded-xl bg-amber-50/5" />
+              <div className="h-14 w-full rounded-xl bg-amber-50/5" />
+            </div>
+          }
+          fixture={<BooksFixtureTable />}
+        >
+          {error && <p className="text-sm text-red-400">{error}</p>}
+          {!error && books.length === 0 && (
+            <p className="text-sm text-stone-500">No books match your search.</p>
+          )}
 
-        {!loading && !error && books.length > 0 && (
-          <div className="max-h-[28rem] overflow-y-auto rounded-2xl border border-amber-100/10">
-            <Table>
+          {!error && books.length > 0 && (
+            <div className="max-h-[28rem] overflow-y-auto rounded-2xl border border-amber-100/10">
+              <Table>
               <TableHeader>
                 <TableRow className="border-amber-100/10 hover:bg-transparent">
                   <TableHead className="text-stone-400">Title</TableHead>
@@ -286,9 +337,10 @@ export function BooksTab() {
                   ),
                 )}
               </TableBody>
-            </Table>
-          </div>
-        )}
+              </Table>
+            </div>
+          )}
+        </Skeleton>
       </div>
     </div>
   )
