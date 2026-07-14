@@ -21,6 +21,7 @@ import { useBooksControllerFindAll } from '@/lib/api/generated/books/books'
 import type { LoginResponseDto } from '@/lib/api/generated/models'
 import { ApiError } from '@/lib/custom-fetch'
 import { useDebouncedValue } from '@/lib/useDebouncedValue'
+import { Match, Switch } from '@/lib/control-flow'
 
 const MAX_DEFAULT_BOOKS = 12
 const MAX_SUGGESTIONS = 8
@@ -221,34 +222,38 @@ export function GalleryPage({ session, onLogout }: GalleryPageProps) {
               />
             }
           >
-            {catalogError ? (
-              <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-                <p className="text-sm text-red-400">{catalogError}</p>
-              </div>
-            ) : hasResults ? (
-              <CircularGallery
-                key={filteredBooks.map((b) => b.title).join('|')}
-                items={filteredBooks.map((b) => ({ image: coverUrl(b.isbn), text: b.title, id: b.id }))}
-                bend={Math.min(6, Math.max(1.5, 9 / Math.sqrt(Math.max(filteredBooks.length, 1))))}
-                borderRadius={0.06}
-                textColor="#ffffff"
-                font="600 24px Playfair Display, serif"
-                scrollSpeed={2}
-                scrollEase={0.05}
-                onItemClick={(item) => {
-                  const book = filteredBooks.find((b) => b.id === item.id)
-                  if (book) openBook(book)
-                }}
-              />
-            ) : (
-              <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-                <span className="text-2xl">🔍</span>
-                <p className="text-lg font-medium text-white">No books found</p>
-                <p className="text-sm text-stone-300">
-                  Nothing matches &ldquo;{searchQuery}&rdquo; — try another title.
-                </p>
-              </div>
-            )}
+            <Switch>
+              <Match when={catalogError}>
+                <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
+                  <p className="text-sm text-red-400">{catalogError}</p>
+                </div>
+              </Match>
+              <Match when={hasResults}>
+                <CircularGallery
+                  key={filteredBooks.map((b) => b.title).join('|')}
+                  items={filteredBooks.map((b) => ({ image: coverUrl(b.isbn), text: b.title, id: b.id }))}
+                  bend={Math.min(6, Math.max(1.5, 9 / Math.sqrt(Math.max(filteredBooks.length, 1))))}
+                  borderRadius={0.06}
+                  textColor="#ffffff"
+                  font="600 24px Playfair Display, serif"
+                  scrollSpeed={2}
+                  scrollEase={0.05}
+                  onItemClick={(item) => {
+                    const book = filteredBooks.find((b) => b.id === item.id)
+                    if (book) openBook(book)
+                  }}
+                />
+              </Match>
+              <Match when={true}>
+                <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
+                  <span className="text-2xl">🔍</span>
+                  <p className="text-lg font-medium text-white">No books found</p>
+                  <p className="text-sm text-stone-300">
+                    Nothing matches &ldquo;{searchQuery}&rdquo; — try another title.
+                  </p>
+                </div>
+              </Match>
+            </Switch>
           </Skeleton>
         </div>
       </main>

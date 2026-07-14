@@ -9,6 +9,7 @@
     "prebuild": "orval",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "test": "bun test src",
     "typecheck": "tsc -b --noEmit",
     "preview": "vite preview"
   },

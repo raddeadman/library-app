@@ -7,6 +7,7 @@ import { addDays, startOfDay } from '@/lib/date'
 import { useBorrowedControllerFindAll } from '@/lib/api/generated/borrowed/borrowed'
 import type { BorrowedRecordDto } from '@/lib/api/generated/models'
 import { ApiError } from '@/lib/custom-fetch'
+import { Match, Switch } from '@/lib/control-flow'
 
 interface DueEntry {
   record: BorrowedRecordDto
@@ -76,15 +77,17 @@ export function CalendarPage() {
           <span className="mr-1 ml-3 inline-block size-1.5 rounded-full bg-red-500 align-middle" /> overdue
         </p>
 
-        {loading && (
-          <div className="mt-8 space-y-3">
-            <Skeleton className="h-16 w-full bg-amber-50/5" />
-            <Skeleton className="h-64 w-full bg-amber-50/5" />
-          </div>
-        )}
-        {error && <p className="mt-8 text-sm text-red-400">{error}</p>}
-
-        {!loading && !error && (
+        <Switch>
+          <Match when={loading}>
+            <div className="mt-8 space-y-3">
+              <Skeleton className="h-16 w-full bg-amber-50/5" />
+              <Skeleton className="h-64 w-full bg-amber-50/5" />
+            </div>
+          </Match>
+          <Match when={error}>
+            <p className="mt-8 text-sm text-red-400">{error}</p>
+          </Match>
+          <Match when={true}>
           <div className="mt-8 flex flex-col gap-6 sm:flex-row">
             <div className="rounded-2xl border border-amber-100/10 bg-amber-50/5 p-2">
               <Calendar
@@ -122,7 +125,8 @@ export function CalendarPage() {
               )}
             </div>
           </div>
-        )}
+          </Match>
+        </Switch>
       </div>
     </div>
   )

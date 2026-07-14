@@ -26,6 +26,7 @@ import { useBorrowedControllerLend } from '@/lib/api/generated/borrowed/borrowed
 import type { BookAvailabilityDto, BookDto } from '@/lib/api/generated/models'
 import { useUsersControllerFindBorrowers } from '@/lib/api/generated/users/users'
 import { ApiError } from '@/lib/custom-fetch'
+import { Show } from '@/lib/control-flow'
 
 const lendSchema = z.object({
   userId: z.string().min(1, 'Select a borrower'),
@@ -158,11 +159,13 @@ export function BookDetailModal({ book, onClose, session }: BookDetailModalProps
           ) : null}
         </div>
 
-        {!canLend && status && status.availableCopies > 0 && (
-          <p className="mt-4 text-xs text-stone-500">Ask a librarian to check this out for you.</p>
-        )}
-
-        {canLend && status && status.availableCopies > 0 && (
+        {status && status.availableCopies > 0 && (
+          <Show
+            when={canLend}
+            fallback={
+              <p className="mt-4 text-xs text-stone-500">Ask a librarian to check this out for you.</p>
+            }
+          >
           <form onSubmit={form.handleSubmit(onLend)} className="mt-5 space-y-3">
             <p className="text-xs font-medium uppercase tracking-wide text-stone-500">Lend this book</p>
 
@@ -279,6 +282,7 @@ export function BookDetailModal({ book, onClose, session }: BookDetailModalProps
               {lendMutation.isPending ? 'Lending…' : 'Lend book'}
             </Button>
           </form>
+          </Show>
         )}
       </DialogContent>
     </Dialog>
