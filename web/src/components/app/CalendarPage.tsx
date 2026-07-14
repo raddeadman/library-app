@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Calendar } from '@/components/ui/calendar'
 import { Skeleton } from '@/components/ui/skeleton'
-import { addDays, startOfDay } from '@/lib/date'
+import { dueDateOf, startOfDay } from '@/lib/date'
 import { useBorrowedControllerFindAll } from '@/lib/api/generated/borrowed/borrowed'
 import type { BorrowedRecordDto } from '@/lib/api/generated/models'
 import { getErrorMessage } from '@/lib/custom-fetch'
@@ -39,7 +39,7 @@ export function CalendarPage() {
     () =>
       borrows
         .filter((b) => !b.returnedAt)
-        .map((b) => ({ record: b, dueDate: startOfDay(addDays(new Date(b.dateBorrowed), b.borrowPeriod)) })),
+        .map((b) => ({ record: b, dueDate: startOfDay(dueDateOf(b)) })),
     [borrows],
   )
 

@@ -8,12 +8,15 @@ import {
   useBorrowedControllerFindMine,
   useBorrowedControllerReturnBook,
 } from '@/lib/api/generated/borrowed/borrowed'
+import { dueDateOf } from '@/lib/date'
 import { getErrorMessage } from '@/lib/custom-fetch'
 
-function dueDate(dateBorrowed: string, borrowPeriod: number): string {
-  const due = new Date(dateBorrowed)
-  due.setDate(due.getDate() + borrowPeriod)
-  return due.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+function formatDueDate(dateBorrowed: string, borrowPeriod: number): string {
+  return dueDateOf({ dateBorrowed, borrowPeriod }).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
 }
 
 export function ReturnBookButton() {
@@ -82,7 +85,7 @@ export function ReturnBookButton() {
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-stone-100">{b.book.title}</p>
-                    <p className="text-xs text-stone-500">Due {dueDate(b.dateBorrowed, b.borrowPeriod)}</p>
+                    <p className="text-xs text-stone-500">Due {formatDueDate(b.dateBorrowed, b.borrowPeriod)}</p>
                   </div>
                   <Button
                     type="button"

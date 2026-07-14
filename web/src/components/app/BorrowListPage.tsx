@@ -2,16 +2,11 @@ import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useBorrowedControllerFindAll } from '@/lib/api/generated/borrowed/borrowed'
+import { dueDateOf } from '@/lib/date'
 import { getErrorMessage } from '@/lib/custom-fetch'
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-}
-
-function dueDate(dateBorrowed: string, borrowPeriod: number): string {
-  const due = new Date(dateBorrowed)
-  due.setDate(due.getDate() + borrowPeriod)
-  return formatDate(due.toISOString())
 }
 
 export function BorrowListPage() {
@@ -83,7 +78,7 @@ export function BorrowListPage() {
                         : 'bg-emerald-500/15 text-emerald-400'
                     }
                   >
-                    {b.returnedAt ? `Returned ${formatDate(b.returnedAt)}` : `Due ${dueDate(b.dateBorrowed, b.borrowPeriod)}`}
+                    {b.returnedAt ? `Returned ${formatDate(b.returnedAt)}` : `Due ${formatDate(dueDateOf(b).toISOString())}`}
                   </Badge>
                 </div>
               </li>
