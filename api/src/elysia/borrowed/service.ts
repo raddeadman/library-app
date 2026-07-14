@@ -1,5 +1,6 @@
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { books, borrowed, RoleName, users } from '../../drizzle/schema';
+import { hasAvailableCopies } from '../availability';
 import { db } from '../db';
 import {
   BadRequestError,
@@ -13,7 +14,7 @@ import {
   resolvePageSize,
 } from '../pagination';
 
-interface BorrowedRow {
+export interface BorrowedRow {
   id: string;
   bookUuid: string;
   userId: string;
@@ -38,7 +39,7 @@ interface BorrowedRow {
   };
 }
 
-function toBorrowedRecordDto(record: BorrowedRow) {
+export function toBorrowedRecordDto(record: BorrowedRow) {
   return {
     id: record.id,
     bookUuid: record.bookUuid,
@@ -131,7 +132,7 @@ export async function lendBook(dto: {
       .where(
         and(eq(borrowed.bookUuid, dto.bookId), isNull(borrowed.returnedAt)),
       );
-    if (activeBorrows >= book.copies) {
+    if (!hasAvailableCopies(book.copies, activeBorrows)) {
       throw new BadRequestError(`No copies of "${book.title}" available`);
     }
 
