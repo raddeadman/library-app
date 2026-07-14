@@ -115,11 +115,12 @@ export async function lendBook(dto: {
   borrowPeriod: number;
 }) {
   return db.transaction(async (tx) => {
-    // Book row lock and user existence run on separate connections (tx vs. pool) — genuinely
-    // concurrent, not just pipelined. The lock is what closes the lend race: a second concurrent
-    // lend blocks on `for('update')` until this transaction commits, then re-reads a fresh count.
+    // Both queries run inside the transaction (not one on the outer pool) so a
+    // single-connection engine like pglite doesn't deadlock against itself.
+    // The lock is what closes the lend race: a second concurrent lend blocks
+    // on `for('update')` until this transaction commits, then re-reads a fresh count.
     const [user, bookRows] = await Promise.all([
-      db.query.users.findFirst({ where: eq(users.id, dto.userId) }),
+      tx.query.users.findFirst({ where: eq(users.id, dto.userId) }),
       tx.select().from(books).where(eq(books.id, dto.bookId)).for('update'),
     ]);
     const book = bookRows[0];
