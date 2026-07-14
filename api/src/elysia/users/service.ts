@@ -1,5 +1,12 @@
-import { asc, eq } from 'drizzle-orm';
-import { RoleName, roles, userRoles, users } from '../../drizzle/schema';
+import * as bcrypt from 'bcrypt';
+import { asc, eq, inArray } from 'drizzle-orm';
+import {
+  credentials,
+  RoleName,
+  roles,
+  userRoles,
+  users,
+} from '../../drizzle/schema';
 import { db } from '../db';
 import { BadRequestError, ResourceNotFoundError } from '../errors';
 import {
@@ -45,6 +52,53 @@ export async function findUserOrThrow(id: string) {
   return toUserDto(await findRawUserOrThrow(id));
 }
 
+// A real bcrypt cost factor is deliberately slow; test/setup.ts drops it via
+// BCRYPT_ROUNDS so factory-created users don't dominate test runtime.
+export async function hashPassword(password: string) {
+  const rounds = Number(process.env.BCRYPT_ROUNDS ?? 10);
+  return bcrypt.hash(password, rounds);
+}
+
+// The one place a user + credentials + role get created -- the factory helper,
+// drizzle/seed.ts, and any future register endpoint all call this instead of
+// each doing their own raw inserts.
+export async function createUser(dto: {
+  name: string;
+  email: string;
+  phone?: string;
+  username: string;
+  password: string;
+  role: RoleName;
+}) {
+  const roleRecord = await db.query.roles.findFirst({
+    where: eq(roles.name, dto.role),
+  });
+  if (!roleRecord)
+    throw new ResourceNotFoundError(`Role ${dto.role} not found`);
+
+  const passwordHash = await hashPassword(dto.password);
+
+  const created = await db.transaction(async (tx) => {
+    const [user] = await tx
+      .insert(users)
+      .values({
+        name: dto.name,
+        email: dto.email,
+        ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
+      })
+      .returning();
+    await tx
+      .insert(credentials)
+      .values({ userId: user.id, username: dto.username, passwordHash });
+    await tx
+      .insert(userRoles)
+      .values({ userId: user.id, roleId: roleRecord.id });
+    return user;
+  });
+
+  return findUserOrThrow(created.id);
+}
+
 export function findBorrowers() {
   return db
     .select({ id: users.id, name: users.name })
@@ -84,25 +138,36 @@ export async function updateUser(
   return findUserOrThrow(id);
 }
 
-export async function changeUserRole(
+export async function setUserRoles(
   userId: string,
-  role: RoleName,
+  roleNames: RoleName[],
   currentUserId: string,
 ) {
   if (userId === currentUserId) {
-    throw new BadRequestError('You cannot change your own role');
+    throw new BadRequestError('You cannot change your own roles');
   }
 
-  const [userRows, roleRecord] = await Promise.all([
+  const uniqueRoleNames = [...new Set(roleNames)];
+  if (uniqueRoleNames.length === 0) {
+    throw new BadRequestError('At least one role is required');
+  }
+
+  const [userRows, roleRecords] = await Promise.all([
     db.select({ id: users.id }).from(users).where(eq(users.id, userId)),
-    db.query.roles.findFirst({ where: eq(roles.name, role) }),
+    db.query.roles.findMany({ where: inArray(roles.name, uniqueRoleNames) }),
   ]);
   if (!userRows[0]) throw new ResourceNotFoundError(`User ${userId} not found`);
-  if (!roleRecord) throw new ResourceNotFoundError(`Role ${role} not found`);
+  if (roleRecords.length !== uniqueRoleNames.length) {
+    throw new ResourceNotFoundError('One or more roles not found');
+  }
 
   await db.transaction(async (tx) => {
     await tx.delete(userRoles).where(eq(userRoles.userId, userId));
-    await tx.insert(userRoles).values({ userId, roleId: roleRecord.id });
+    await tx
+      .insert(userRoles)
+      .values(
+        roleRecords.map((roleRecord) => ({ userId, roleId: roleRecord.id })),
+      );
   });
 
   return findUserOrThrow(userId);

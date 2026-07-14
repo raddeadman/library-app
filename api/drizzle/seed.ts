@@ -1,12 +1,8 @@
 import 'dotenv/config';
-import * as bcrypt from 'bcrypt';
 import { eq } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { Pool } from 'pg';
 import { books, credentials, RoleName, roles, userRoles, users } from '../src/drizzle/schema';
-
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-const db = drizzle(pool, { schema: { books, credentials, roles, userRoles, users } });
+import { db } from '../src/elysia/db';
+import * as usersService from '../src/elysia/users/service';
 
 async function upsertRole(name: RoleName) {
   await db.insert(roles).values({ name }).onConflictDoNothing({ target: roles.name });
@@ -20,26 +16,40 @@ async function upsertUser(
   phone: string,
   username: string,
   password: string,
-  role: { id: string },
+  roleRecords: { id: string; name: RoleName }[],
 ) {
-  const [user] = await db
-    .insert(users)
-    .values({ name, email, phone })
-    .onConflictDoUpdate({ target: users.email, set: { phone } })
-    .returning();
+  const existing = await db.query.users.findFirst({ where: eq(users.email, email) });
+  if (!existing) {
+    const [firstRole, ...restRoles] = roleRecords;
+    const created = await usersService.createUser({
+      name,
+      email,
+      phone,
+      username,
+      password,
+      role: firstRole.name,
+    });
+    if (restRoles.length > 0) {
+      await db
+        .insert(userRoles)
+        .values(restRoles.map((role) => ({ userId: created.id, roleId: role.id })))
+        .onConflictDoNothing({ target: [userRoles.userId, userRoles.roleId] });
+    }
+    return created;
+  }
 
-  const passwordHash = await bcrypt.hash(password, 10);
+  await db.update(users).set({ phone }).where(eq(users.id, existing.id));
+  const passwordHash = await usersService.hashPassword(password);
   await db
     .insert(credentials)
-    .values({ userId: user.id, username, passwordHash })
+    .values({ userId: existing.id, username, passwordHash })
     .onConflictDoUpdate({ target: credentials.userId, set: { username, passwordHash } });
-
   await db
     .insert(userRoles)
-    .values({ userId: user.id, roleId: role.id })
+    .values(roleRecords.map((role) => ({ userId: existing.id, roleId: role.id })))
     .onConflictDoNothing({ target: [userRoles.userId, userRoles.roleId] });
 
-  return user;
+  return existing;
 }
 
 // Mirrors web/src/data/books.ts — the ISBN catalog behind the circular gallery.
@@ -159,16 +169,24 @@ async function main() {
   const librarianRole = await upsertRole(RoleName.LIBRARIAN);
   const userRole = await upsertRole(RoleName.USER);
 
-  await upsertUser('Alice Admin', 'admin@example.com', '+1 (555) 010-1001', 'admin', 'admin123', adminRole);
+  await upsertUser('Alice Admin', 'admin@example.com', '+1 (555) 010-1001', 'admin', 'admin123', [adminRole]);
   await upsertUser(
     'Lucas Librarian',
     'librarian@example.com',
     '+1 (555) 010-1002',
     'librarian',
     'librarian123',
-    librarianRole,
+    [librarianRole],
   );
-  await upsertUser('Uma User', 'user@example.com', '+1 (555) 010-1003', 'user', 'user123', userRole);
+  await upsertUser('Uma User', 'user@example.com', '+1 (555) 010-1003', 'user', 'user123', [userRole]);
+  await upsertUser(
+    'Mia Multirole',
+    'multirole@example.com',
+    '+1 (555) 010-1004',
+    'multirole',
+    'multirole123',
+    [adminRole, librarianRole],
+  );
 
   for (const book of CATALOG) {
     await db
@@ -181,6 +199,7 @@ async function main() {
   console.log('  admin@example.com    / username: admin      / password: admin123');
   console.log('  librarian@example.com/ username: librarian  / password: librarian123');
   console.log('  user@example.com     / username: user       / password: user123');
+  console.log('  multirole@example.com/ username: multirole  / password: multirole123 (ADMIN+LIBRARIAN)');
   console.log(`  ${CATALOG.length} books upserted into the catalog`);
 }
 
@@ -189,6 +208,4 @@ main()
     console.error(e);
     process.exit(1);
   })
-  .finally(async () => {
-    await pool.end();
-  });
+  .then(() => process.exit(0));

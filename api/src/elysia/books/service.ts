@@ -1,5 +1,6 @@
 import { and, asc, eq, ilike, isNull, or, sql } from 'drizzle-orm';
 import { books, borrowed } from '../../drizzle/schema';
+import { availableCopies } from '../availability';
 import { db } from '../db';
 import { ResourceNotFoundError } from '../errors';
 import {
@@ -77,7 +78,7 @@ export async function findBookAvailability(isbn: string) {
   return {
     ...toBookDto(book),
     activeBorrows,
-    availableCopies: book.copies - activeBorrows,
+    availableCopies: availableCopies(book.copies, activeBorrows),
   };
 }
 
