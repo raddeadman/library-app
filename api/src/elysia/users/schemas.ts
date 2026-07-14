@@ -11,9 +11,9 @@ export const updateUserBodySchema = t.Object(
   { additionalProperties: false },
 );
 
-export const changeRoleBodySchema = t.Object(
+export const setRolesBodySchema = t.Object(
   {
-    role: t.Enum(RoleName),
+    roles: t.Array(t.Enum(RoleName), { minItems: 1 }),
   },
   { additionalProperties: false },
 );
@@ -56,5 +56,5 @@ export const usersModels = new Elysia().model({
   UserPageDto: userPageSchema,
   BorrowerDto: borrowerSchema,
   UpdateUserDto: updateUserBodySchema,
-  ChangeRoleDto: changeRoleBodySchema,
+  SetRolesDto: setRolesBodySchema,
 });

@@ -1,5 +1,5 @@
 import * as bcrypt from 'bcrypt';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, inArray } from 'drizzle-orm';
 import {
   credentials,
   RoleName,
@@ -138,25 +138,36 @@ export async function updateUser(
   return findUserOrThrow(id);
 }
 
-export async function changeUserRole(
+export async function setUserRoles(
   userId: string,
-  role: RoleName,
+  roleNames: RoleName[],
   currentUserId: string,
 ) {
   if (userId === currentUserId) {
-    throw new BadRequestError('You cannot change your own role');
+    throw new BadRequestError('You cannot change your own roles');
   }
 
-  const [userRows, roleRecord] = await Promise.all([
+  const uniqueRoleNames = [...new Set(roleNames)];
+  if (uniqueRoleNames.length === 0) {
+    throw new BadRequestError('At least one role is required');
+  }
+
+  const [userRows, roleRecords] = await Promise.all([
     db.select({ id: users.id }).from(users).where(eq(users.id, userId)),
-    db.query.roles.findFirst({ where: eq(roles.name, role) }),
+    db.query.roles.findMany({ where: inArray(roles.name, uniqueRoleNames) }),
   ]);
   if (!userRows[0]) throw new ResourceNotFoundError(`User ${userId} not found`);
-  if (!roleRecord) throw new ResourceNotFoundError(`Role ${role} not found`);
+  if (roleRecords.length !== uniqueRoleNames.length) {
+    throw new ResourceNotFoundError('One or more roles not found');
+  }
 
   await db.transaction(async (tx) => {
     await tx.delete(userRoles).where(eq(userRoles.userId, userId));
-    await tx.insert(userRoles).values({ userId, roleId: roleRecord.id });
+    await tx
+      .insert(userRoles)
+      .values(
+        roleRecords.map((roleRecord) => ({ userId, roleId: roleRecord.id })),
+      );
   });
 
   return findUserOrThrow(userId);
