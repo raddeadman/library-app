@@ -60,7 +60,9 @@ function App() {
   }, [meQuery.data])
 
   if (!session) {
-    if (meQuery.isPending) return null
+    // Don't block the login screen on the recovery round-trip — render it
+    // immediately. If the cookie turns out valid, the effect above promotes
+    // meQuery.data into a session and this re-renders into the app.
     return <LoginScreen onLogin={handleLogin} />
   }
 
