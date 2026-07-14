@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { addDays, startOfDay } from '@/lib/date'
 import { useBorrowedControllerFindAll } from '@/lib/api/generated/borrowed/borrowed'
 import type { BorrowedRecordDto } from '@/lib/api/generated/models'
-import { ApiError } from '@/lib/custom-fetch'
+import { getErrorMessage } from '@/lib/custom-fetch'
 import { Match, Switch } from '@/lib/control-flow'
 
 interface DueEntry {
@@ -30,7 +30,7 @@ export function CalendarPage() {
     error: queryError,
   } = useBorrowedControllerFindAll()
   const borrows = data?.items ?? []
-  const error = queryError instanceof ApiError ? queryError.message : queryError ? 'Failed to load borrow list' : null
+  const error = getErrorMessage(queryError, 'Failed to load borrow list')
 
   const today = useMemo(() => startOfDay(new Date()), [])
   const [selectedDay, setSelectedDay] = useState<Date | undefined>(today)

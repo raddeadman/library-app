@@ -25,7 +25,7 @@ import { useBooksControllerFindByIsbn } from '@/lib/api/generated/books/books'
 import { useBorrowedControllerLend } from '@/lib/api/generated/borrowed/borrowed'
 import type { BookAvailabilityDto, BookDto } from '@/lib/api/generated/models'
 import { useUsersControllerFindBorrowers } from '@/lib/api/generated/users/users'
-import { ApiError } from '@/lib/custom-fetch'
+import { getErrorMessage } from '@/lib/custom-fetch'
 import { Show } from '@/lib/control-flow'
 import { useSession } from '@/lib/session'
 import { Role } from '@/lib/roles'
@@ -58,7 +58,7 @@ export function BookDetailModal({ book, onClose }: BookDetailModalProps) {
     isLoading: loadingStatus,
     refetch: refetchStatus,
   } = useBooksControllerFindByIsbn<BookAvailabilityDto, unknown>(book.isbn)
-  const statusError = statusQueryError instanceof ApiError ? statusQueryError.message : null
+  const statusError = getErrorMessage(statusQueryError, 'Could not check availability')
 
   const { data: borrowers = [] } = useUsersControllerFindBorrowers({ query: { enabled: canLend } })
 
@@ -156,7 +156,7 @@ export function BookDetailModal({ book, onClose }: BookDetailModalProps) {
           {lendMutation.isSuccess && <p className="mt-2 text-sm text-emerald-400">Lent successfully.</p>}
           {lendMutation.error ? (
             <p className="mt-2 text-sm text-red-400">
-              {lendMutation.error instanceof ApiError ? lendMutation.error.message : 'Could not lend this book'}
+              {getErrorMessage(lendMutation.error, 'Could not lend this book')}
             </p>
           ) : null}
         </div>

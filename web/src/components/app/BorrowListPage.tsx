@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useBorrowedControllerFindAll } from '@/lib/api/generated/borrowed/borrowed'
-import { ApiError } from '@/lib/custom-fetch'
+import { getErrorMessage } from '@/lib/custom-fetch'
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -21,7 +21,7 @@ export function BorrowListPage() {
     error: queryError,
   } = useBorrowedControllerFindAll()
   const borrows = data?.items ?? []
-  const error = queryError instanceof ApiError ? queryError.message : queryError ? 'Failed to load borrow list' : null
+  const error = getErrorMessage(queryError, 'Failed to load borrow list')
 
   const activeCount = borrows.filter((b) => !b.returnedAt).length
 

@@ -5,7 +5,7 @@ import { Skeleton } from 'boneyard-js/react'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { useBorrowedControllerFindAll } from '@/lib/api/generated/borrowed/borrowed'
 import type { BorrowedRecordDto } from '@/lib/api/generated/models'
-import { ApiError } from '@/lib/custom-fetch'
+import { getErrorMessage } from '@/lib/custom-fetch'
 
 const MAX_TOP_BOOKS = 8
 
@@ -70,7 +70,7 @@ export function StatsPage() {
     error: queryError,
   } = useBorrowedControllerFindAll()
   const borrows = data?.items ?? []
-  const error = queryError instanceof ApiError ? queryError.message : queryError ? 'Failed to load borrow history' : null
+  const error = getErrorMessage(queryError, 'Failed to load borrow history')
 
   const loansOverTime = useMemo(() => buildLoansOverTime(borrows), [borrows])
   const mostBorrowed = useMemo(() => buildMostBorrowed(borrows), [borrows])

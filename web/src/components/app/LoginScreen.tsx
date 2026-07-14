@@ -6,7 +6,7 @@ import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field
 import { Input } from '@/components/ui/input'
 import { useAuthControllerLogin } from '@/lib/api/generated/auth/auth'
 import type { LoginResponseDto } from '@/lib/api/generated/models'
-import { ApiError } from '@/lib/custom-fetch'
+import { getErrorMessage } from '@/lib/custom-fetch'
 
 const loginSchema = z.object({
   username: z.string().min(1, 'Username is required'),
@@ -85,7 +85,7 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
 
             {loginMutation.error ? (
               <p className="text-sm text-red-400">
-                {loginMutation.error instanceof ApiError ? loginMutation.error.message : 'Login failed'}
+                {getErrorMessage(loginMutation.error, 'Login failed')}
               </p>
             ) : null}
 

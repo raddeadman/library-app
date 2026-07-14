@@ -18,7 +18,7 @@ import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { coverUrl } from '@/data/books'
 import { useBooksControllerFindAll } from '@/lib/api/generated/books/books'
-import { ApiError } from '@/lib/custom-fetch'
+import { getErrorMessage } from '@/lib/custom-fetch'
 import { useDebouncedValue } from '@/lib/useDebouncedValue'
 import { Match, Switch } from '@/lib/control-flow'
 import { RoleGate } from '@/lib/role-gate'
@@ -67,8 +67,7 @@ export function GalleryPage({ onLogout }: GalleryPageProps) {
     error: catalogQueryError,
   } = useBooksControllerFindAll()
   const allBooks = data?.items ?? []
-  const catalogError =
-    catalogQueryError instanceof ApiError ? catalogQueryError.message : catalogQueryError ? 'Failed to load the catalog' : null
+  const catalogError = getErrorMessage(catalogQueryError, 'Failed to load the catalog')
 
   // Only books with an ISBN have a fetchable cover and a lend/detail flow keyed by isbn.
   const catalogBooks = useMemo(() => allBooks.filter((b): b is CatalogBook => !!b.isbn), [allBooks])

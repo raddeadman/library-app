@@ -31,7 +31,7 @@ import {
   useUsersControllerUpdate,
 } from '@/lib/api/generated/users/users'
 import type { UserDto } from '@/lib/api/generated/models'
-import { ApiError } from '@/lib/custom-fetch'
+import { getErrorMessage } from '@/lib/custom-fetch'
 import { Role, ROLES } from '@/lib/roles'
 
 const editUserSchema = z.object({
@@ -206,7 +206,7 @@ function UserEditRow({ form, saving, saveError, onSave, onCancel }: UserEditRowP
 
           {saveError ? (
             <p className="text-sm text-red-400">
-              {saveError instanceof ApiError ? saveError.message : 'Could not save user'}
+              {getErrorMessage(saveError, 'Could not save user')}
             </p>
           ) : null}
 
@@ -242,7 +242,7 @@ export function UsersTab() {
     error: queryError,
   } = useUsersControllerFindAll()
   const users = data?.items ?? []
-  const error = queryError instanceof ApiError ? queryError.message : queryError ? 'Failed to load users' : null
+  const error = getErrorMessage(queryError, 'Failed to load users')
 
   const [editingId, setEditingId] = useState<string | null>(null)
 

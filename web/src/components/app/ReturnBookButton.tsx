@@ -8,7 +8,7 @@ import {
   useBorrowedControllerFindMine,
   useBorrowedControllerReturnBook,
 } from '@/lib/api/generated/borrowed/borrowed'
-import { ApiError } from '@/lib/custom-fetch'
+import { getErrorMessage } from '@/lib/custom-fetch'
 
 function dueDate(dateBorrowed: string, borrowPeriod: number): string {
   const due = new Date(dateBorrowed)
@@ -66,7 +66,7 @@ export function ReturnBookButton() {
             )}
             {returnMutation.error ? (
               <p className="text-sm text-red-400">
-                {returnMutation.error instanceof ApiError ? returnMutation.error.message : 'Could not return this book'}
+                {getErrorMessage(returnMutation.error, 'Could not return this book')}
               </p>
             ) : null}
 
