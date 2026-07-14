@@ -15,10 +15,36 @@ import { ADMIN_ROLES, STAFF_ROLES } from '@/lib/roles'
 
 const SESSION_STORAGE_KEY = 'rbac-app-session'
 
+/**
+ * Structural check for the exact shape `SessionProvider`/`useSession` read
+ * (`session.user.id/.name/.roles`). A stale cache from an older app version
+ * (or hand-edited localStorage) can parse as valid JSON but be missing a
+ * field the rest of the app assumes is present -- that shouldn't crash the
+ * app later at a deep property access, it should just be treated as "no
+ * session" so the user re-authenticates cleanly.
+ */
+function isLoginResponseDto(value: unknown): value is LoginResponseDto {
+  if (typeof value !== 'object' || value === null || !('user' in value)) return false
+  const user = (value as { user: unknown }).user
+  return (
+    typeof user === 'object' &&
+    user !== null &&
+    typeof (user as AuthenticatedUserDto).id === 'string' &&
+    typeof (user as AuthenticatedUserDto).name === 'string' &&
+    Array.isArray((user as AuthenticatedUserDto).roles)
+  )
+}
+
 function loadStoredSession(): LoginResponseDto | null {
   try {
     const raw = localStorage.getItem(SESSION_STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as LoginResponseDto) : null
+    if (!raw) return null
+    const parsed: unknown = JSON.parse(raw)
+    if (!isLoginResponseDto(parsed)) {
+      localStorage.removeItem(SESSION_STORAGE_KEY)
+      return null
+    }
+    return parsed
   } catch {
     return null
   }
