@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm } from 'react-hook-form'
+import type { UseFormReturn } from 'react-hook-form'
 import { z } from 'zod'
+import { Show } from '@/lib/control-flow'
 import { Skeleton } from 'boneyard-js/react'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
@@ -116,6 +118,123 @@ function UsersFixtureTable() {
   )
 }
 
+function UserRow({ user, onEdit }: { user: UserDto; onEdit: (user: UserDto) => void }) {
+  return (
+    <TableRow className="border-amber-100/10 hover:bg-amber-50/5">
+      <TableCell className="font-medium text-stone-100">{user.name}</TableCell>
+      <TableCell className="text-stone-400">{user.email}</TableCell>
+      <TableCell className="text-stone-400">{user.phone ?? '—'}</TableCell>
+      <TableCell>
+        <span className="inline-block rounded-full bg-amber-50/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-stone-300">
+          {user.roles.map((r) => r.role.name).join(', ') || 'No role'}
+        </span>
+      </TableCell>
+      <TableCell className="text-right">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => onEdit(user)}
+          className="h-auto bg-amber-50/10 px-3 py-1.5 text-xs font-medium text-stone-100 hover:bg-amber-50/20"
+        >
+          Edit
+        </Button>
+      </TableCell>
+    </TableRow>
+  )
+}
+
+interface UserEditRowProps {
+  form: UseFormReturn<EditUserFormValues>
+  saving: boolean
+  saveError: unknown
+  onSave: (values: EditUserFormValues) => void
+  onCancel: () => void
+}
+
+function UserEditRow({ form, saving, saveError, onSave, onCancel }: UserEditRowProps) {
+  return (
+    <TableRow className="border-amber-100/10 bg-amber-50/5 hover:bg-amber-50/5">
+      <TableCell colSpan={5}>
+        <div className="space-y-3 py-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field>
+              <FieldLabel className="text-xs text-stone-400">Name</FieldLabel>
+              <Input
+                {...form.register('name')}
+                className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
+              />
+              <FieldError errors={[form.formState.errors.name]} />
+            </Field>
+            <Field>
+              <FieldLabel className="text-xs text-stone-400">Email</FieldLabel>
+              <Input
+                type="email"
+                {...form.register('email')}
+                className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
+              />
+              <FieldError errors={[form.formState.errors.email]} />
+            </Field>
+            <Field>
+              <FieldLabel className="text-xs text-stone-400">Phone</FieldLabel>
+              <Input
+                {...form.register('phone')}
+                className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
+              />
+            </Field>
+            <Field>
+              <FieldLabel className="text-xs text-stone-400">Role</FieldLabel>
+              <Controller
+                control={form.control}
+                name="role"
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={(role) => field.onChange(role ?? field.value)}>
+                    <SelectTrigger className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="border-amber-100/10 bg-[#1c130c] text-stone-100">
+                      {ROLES.map((r) => (
+                        <SelectItem key={r} value={r}>
+                          {r}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </Field>
+          </div>
+
+          {saveError ? (
+            <p className="text-sm text-red-400">
+              {saveError instanceof ApiError ? saveError.message : 'Could not save user'}
+            </p>
+          ) : null}
+
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              disabled={saving}
+              onClick={form.handleSubmit(onSave)}
+              className="h-auto bg-red-800 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
+            >
+              {saving ? 'Saving…' : 'Save'}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onCancel}
+              className="h-auto bg-amber-50/10 px-4 py-2 text-sm font-medium text-stone-200 hover:bg-amber-50/20"
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      </TableCell>
+    </TableRow>
+  )
+}
+
 export function UsersTab() {
   const queryClient = useQueryClient()
   const {
@@ -193,110 +312,21 @@ export function UsersTab() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {users.map((user) =>
-              editingId === user.id ? (
-                <TableRow key={user.id} className="border-amber-100/10 bg-amber-50/5 hover:bg-amber-50/5">
-                  <TableCell colSpan={5}>
-                    <div className="space-y-3 py-2">
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <Field>
-                          <FieldLabel className="text-xs text-stone-400">Name</FieldLabel>
-                          <Input
-                            {...form.register('name')}
-                            className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
-                          />
-                          <FieldError errors={[form.formState.errors.name]} />
-                        </Field>
-                        <Field>
-                          <FieldLabel className="text-xs text-stone-400">Email</FieldLabel>
-                          <Input
-                            type="email"
-                            {...form.register('email')}
-                            className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
-                          />
-                          <FieldError errors={[form.formState.errors.email]} />
-                        </Field>
-                        <Field>
-                          <FieldLabel className="text-xs text-stone-400">Phone</FieldLabel>
-                          <Input
-                            {...form.register('phone')}
-                            className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
-                          />
-                        </Field>
-                        <Field>
-                          <FieldLabel className="text-xs text-stone-400">Role</FieldLabel>
-                          <Controller
-                            control={form.control}
-                            name="role"
-                            render={({ field }) => (
-                              <Select value={field.value} onValueChange={(role) => field.onChange(role ?? field.value)}>
-                                <SelectTrigger className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent className="border-amber-100/10 bg-[#1c130c] text-stone-100">
-                                  {ROLES.map((r) => (
-                                    <SelectItem key={r} value={r}>
-                                      {r}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            )}
-                          />
-                        </Field>
-                      </div>
-
-                      {saveError ? (
-                        <p className="text-sm text-red-400">
-                          {saveError instanceof ApiError ? saveError.message : 'Could not save user'}
-                        </p>
-                      ) : null}
-
-                      <div className="flex gap-2">
-                        <Button
-                          type="button"
-                          disabled={saving}
-                          onClick={form.handleSubmit((values) => onSave(user, values))}
-                          className="h-auto bg-red-800 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
-                        >
-                          {saving ? 'Saving…' : 'Save'}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          onClick={() => setEditingId(null)}
-                          className="h-auto bg-amber-50/10 px-4 py-2 text-sm font-medium text-stone-200 hover:bg-amber-50/20"
-                        >
-                          Cancel
-                        </Button>
-                      </div>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ) : (
-                <TableRow key={user.id} className="border-amber-100/10 hover:bg-amber-50/5">
-                  <TableCell className="font-medium text-stone-100">{user.name}</TableCell>
-                  <TableCell className="text-stone-400">{user.email}</TableCell>
-                  <TableCell className="text-stone-400">{user.phone ?? '—'}</TableCell>
-                  <TableCell>
-                    <span className="inline-block rounded-full bg-amber-50/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-stone-300">
-                      {user.roles.map((r) => r.role.name).join(', ') || 'No role'}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => startEdit(user)}
-                      className="h-auto bg-amber-50/10 px-3 py-1.5 text-xs font-medium text-stone-100 hover:bg-amber-50/20"
-                    >
-                      Edit
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ),
-            )}
+            {users.map((user) => (
+              <Show
+                key={user.id}
+                when={editingId === user.id}
+                fallback={<UserRow user={user} onEdit={startEdit} />}
+              >
+                <UserEditRow
+                  form={form}
+                  saving={saving}
+                  saveError={saveError}
+                  onSave={(values) => onSave(user, values)}
+                  onCancel={() => setEditingId(null)}
+                />
+              </Show>
+            ))}
           </TableBody>
           </Table>
         </div>

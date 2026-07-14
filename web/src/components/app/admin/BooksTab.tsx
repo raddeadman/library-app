@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
+import type { UseFormReturn } from 'react-hook-form'
 import { z } from 'zod'
+import { Show } from '@/lib/control-flow'
 import { Skeleton } from 'boneyard-js/react'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError } from '@/components/ui/field'
@@ -79,6 +81,99 @@ function BooksFixtureTable() {
         </TableBody>
       </Table>
     </div>
+  )
+}
+
+function BookRow({ book, onEdit }: { book: BookDto; onEdit: (book: BookDto) => void }) {
+  return (
+    <TableRow className="border-amber-100/10 hover:bg-amber-50/5">
+      <TableCell className="font-medium text-stone-100">{book.title}</TableCell>
+      <TableCell className="text-stone-400">{book.author}</TableCell>
+      <TableCell className="text-stone-400">{book.isbn ?? '—'}</TableCell>
+      <TableCell className="text-stone-400">{book.copies}</TableCell>
+      <TableCell className="text-right">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={() => onEdit(book)}
+          className="h-auto bg-amber-50/10 px-3 py-1.5 text-xs font-medium text-stone-100 hover:bg-amber-50/20"
+        >
+          Edit
+        </Button>
+      </TableCell>
+    </TableRow>
+  )
+}
+
+interface BookEditRowProps {
+  form: UseFormReturn<BookFormValues>
+  saving: boolean
+  saveError: unknown
+  onSave: (values: BookFormValues) => void
+  onCancel: () => void
+}
+
+function BookEditRow({ form, saving, saveError, onSave, onCancel }: BookEditRowProps) {
+  return (
+    <TableRow className="border-amber-100/10 bg-amber-50/5 hover:bg-amber-50/5">
+      <TableCell colSpan={5}>
+        <div className="space-y-3 py-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field>
+              <Input
+                {...form.register('title')}
+                className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
+              />
+              <FieldError errors={[form.formState.errors.title]} />
+            </Field>
+            <Field>
+              <Input
+                {...form.register('author')}
+                className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
+              />
+              <FieldError errors={[form.formState.errors.author]} />
+            </Field>
+            <Input
+              {...form.register('isbn')}
+              className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
+            />
+            <Field>
+              <Input
+                type="number"
+                min={1}
+                {...form.register('copies', { valueAsNumber: true })}
+                className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
+              />
+              <FieldError errors={[form.formState.errors.copies]} />
+            </Field>
+          </div>
+          {saveError ? (
+            <p className="text-sm text-red-400">
+              {saveError instanceof ApiError ? saveError.message : 'Could not save book'}
+            </p>
+          ) : null}
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              disabled={saving}
+              onClick={form.handleSubmit(onSave)}
+              className="h-auto bg-red-800 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
+            >
+              {saving ? 'Saving…' : 'Save'}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onCancel}
+              className="h-auto bg-amber-50/10 px-4 py-2 text-sm font-medium text-stone-200 hover:bg-amber-50/20"
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      </TableCell>
+    </TableRow>
   )
 }
 
@@ -256,86 +351,21 @@ export function BooksTab() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {books.map((book) =>
-                  editingId === book.id ? (
-                    <TableRow key={book.id} className="border-amber-100/10 bg-amber-50/5 hover:bg-amber-50/5">
-                      <TableCell colSpan={5}>
-                        <div className="space-y-3 py-2">
-                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <Field>
-                              <Input
-                                {...editForm.register('title')}
-                                className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
-                              />
-                              <FieldError errors={[editForm.formState.errors.title]} />
-                            </Field>
-                            <Field>
-                              <Input
-                                {...editForm.register('author')}
-                                className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
-                              />
-                              <FieldError errors={[editForm.formState.errors.author]} />
-                            </Field>
-                            <Input
-                              {...editForm.register('isbn')}
-                              className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
-                            />
-                            <Field>
-                              <Input
-                                type="number"
-                                min={1}
-                                {...editForm.register('copies', { valueAsNumber: true })}
-                                className="h-auto border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60"
-                              />
-                              <FieldError errors={[editForm.formState.errors.copies]} />
-                            </Field>
-                          </div>
-                          {updateMutation.error ? (
-                            <p className="text-sm text-red-400">
-                              {updateMutation.error instanceof ApiError ? updateMutation.error.message : 'Could not save book'}
-                            </p>
-                          ) : null}
-                          <div className="flex gap-2">
-                            <Button
-                              type="button"
-                              disabled={updateMutation.isPending}
-                              onClick={editForm.handleSubmit((values) => onSave(book.id, values))}
-                              className="h-auto bg-red-800 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
-                            >
-                              {updateMutation.isPending ? 'Saving…' : 'Save'}
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              onClick={() => setEditingId(null)}
-                              className="h-auto bg-amber-50/10 px-4 py-2 text-sm font-medium text-stone-200 hover:bg-amber-50/20"
-                            >
-                              Cancel
-                            </Button>
-                          </div>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    <TableRow key={book.id} className="border-amber-100/10 hover:bg-amber-50/5">
-                      <TableCell className="font-medium text-stone-100">{book.title}</TableCell>
-                      <TableCell className="text-stone-400">{book.author}</TableCell>
-                      <TableCell className="text-stone-400">{book.isbn ?? '—'}</TableCell>
-                      <TableCell className="text-stone-400">{book.copies}</TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => startEdit(book)}
-                          className="h-auto bg-amber-50/10 px-3 py-1.5 text-xs font-medium text-stone-100 hover:bg-amber-50/20"
-                        >
-                          Edit
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ),
-                )}
+                {books.map((book) => (
+                  <Show
+                    key={book.id}
+                    when={editingId === book.id}
+                    fallback={<BookRow book={book} onEdit={startEdit} />}
+                  >
+                    <BookEditRow
+                      form={editForm}
+                      saving={updateMutation.isPending}
+                      saveError={updateMutation.error}
+                      onSave={(values) => onSave(book.id, values)}
+                      onCancel={() => setEditingId(null)}
+                    />
+                  </Show>
+                ))}
               </TableBody>
               </Table>
             </div>
