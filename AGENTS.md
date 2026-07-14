@@ -82,10 +82,47 @@ There is no backend test suite yet -- `pnpm -F api test` (`bun test`) exits non-
 - Authorization: call `requireAuth(authUser)` / `requireRoles(authUser, ...roles)` from `api/src/elysia/auth/guard.ts` as the first line of any handler that isn't meant to be public -- they throw `UnauthorizedError`/`ForbiddenError` (mapped to `401`/`403` by the shared `.onError()` in `api/src/elysia/index.ts`). Defaults to deny: `requireRoles` throws unless the user has at least one of the listed roles.
 - Every route needs an explicit `detail: { operationId: '...' }` matching the `<module>Controller<Method>` naming convention (e.g. `booksControllerFindByIsbn`) -- this is what Orval turns into the generated hook name; a route without one falls back to an unstable path+method-derived name.
 - Drizzle only -- no raw SQL (the `sql` template helper for typed aggregates like `count(*)` is fine, raw `pool.query()` calls are not). Ownership checks (e.g. `borrowed/service.ts`'s return-book logic) are enforced in the service layer, not just the route guard.
+- Route handlers never touch the DB (Drizzle client, `db`) direct -- always go through `service.ts` functions for that resource. If a custom function already exists for a query/mutation, use it instead of writing a new inline query. Keeps DB access in one place per resource and ownership checks from getting bypassed.
 - Frontend calls the backend only through the Orval-generated TanStack Query hooks in `web/src/lib/api/generated/` -- no hand-written fetch calls, no manual `useState`/`useEffect` for server data. Regenerate with `npx orval` (from `web/`) whenever a backend DTO or route changes; new endpoints need an explicit `response` schema on the route or they generate as `void`.
 - All frontend↔backend requests go through `web/src/lib/custom-fetch.ts`, which sends `credentials: 'include'` and never handles tokens directly (cookie-based session). A `401` triggers a global `auth:unauthorized` window event that logs the user out client-side.
 - Forms use `react-hook-form` + `zod` + shadcn's `Field`/`FieldError` -- no per-field `useState`.
 - CORS origin allowlist, security headers, and Swagger (`/docs`) exposure are driven by `CORS_ORIGIN` and `NODE_ENV` -- see `api/src/elysia/index.ts`. The security headers replicate helmet's default set (the old Nest middleware) except Content-Security-Policy is skipped on `/docs`, since Scalar's UI loads its assets from a CDN that a default `script-src 'self'` CSP would block.
+
+## Performance optimization checklist
+
+Not yet implemented -- reference for future perf work, ordered by expected impact.
+
+**Backend, high priority**
+- Database indexing on frequently-queried columns (O(n) scan -> O(log n) lookup).
+- Caching layer (Redis/Memcached) for expensive queries and heavy computations.
+- Connection pooling -- avoid opening/closing a DB connection per request.
+- Async processing -- offload non-blocking work (email, PDF generation) to background workers/queues.
+
+**Backend, medium priority**
+- API response compression (Gzip/Brotli).
+- CDN + load balancing for static assets and geographic latency.
+- Query explain plans to find/rewrite slow SQL; read replicas for read-heavy workloads.
+- HTTP keep-alive to skip repeat TCP handshakes.
+
+**Backend, low priority (profile first)**
+- Code profiling to find actual CPU hotspots before optimizing.
+- Memory/data-structure tuning to cut footprint and GC pressure.
+- Binary serialization (protobuf/gRPC) if JSON overhead is a proven bottleneck.
+
+**Frontend, high priority**
+- JS/CSS/HTML minification + Gzip/Brotli on the server.
+- Image optimization -- WebP/AVIF, properly sized for viewport.
+- `Cache-Control` headers so returning users skip re-downloading static assets.
+- Critical CSS inlined for above-the-fold content.
+
+**Frontend, medium priority**
+- Code splitting -- ship only the JS a route needs.
+- Lazy-load below-the-fold images and non-critical third-party widgets.
+- Move scripts to end of `<body>` or use `defer`/`async` to avoid render-blocking.
+
+**Frontend, low priority**
+- `<link rel="preload">` / `rel="preconnect"` for known-important assets/origins.
+- Web Workers for heavy computation off the main thread.
 
 ## Rules
 

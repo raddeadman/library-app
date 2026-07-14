@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import { Controller, useForm } from 'react-hook-form'
 import { z } from 'zod'
+import { Skeleton } from 'boneyard-js/react'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -13,7 +14,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
   TableBody,
@@ -41,6 +41,80 @@ const editUserSchema = z.object({
 })
 
 type EditUserFormValues = z.infer<typeof editUserSchema>
+
+// Rendered only while boneyard's capture browser snapshots this table
+// (the real users query can't resolve during that pass).
+const FIXTURE_USERS: UserDto[] = [
+  {
+    id: 'fixture-1',
+    name: 'Sample User One',
+    email: 'sample.one@example.com',
+    phone: '555-0100',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    roles: [{ id: 'fixture-role-1', userId: 'fixture-1', roleId: 'fixture-role', role: { id: 'fixture-role', name: 'USER' } }],
+  },
+  {
+    id: 'fixture-2',
+    name: 'Sample User Two',
+    email: 'sample.two@example.com',
+    phone: null,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    roles: [{ id: 'fixture-role-2', userId: 'fixture-2', roleId: 'fixture-role', role: { id: 'fixture-role', name: 'LIBRARIAN' } }],
+  },
+  {
+    id: 'fixture-3',
+    name: 'Sample User Three',
+    email: 'sample.three@example.com',
+    phone: '555-0102',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    roles: [{ id: 'fixture-role-3', userId: 'fixture-3', roleId: 'fixture-role', role: { id: 'fixture-role', name: 'ADMIN' } }],
+  },
+]
+
+function UsersFixtureTable() {
+  return (
+    <div className="overflow-hidden rounded-2xl border border-amber-100/10">
+      <Table>
+        <TableHeader>
+          <TableRow className="border-amber-100/10 hover:bg-transparent">
+            <TableHead className="text-stone-400">Name</TableHead>
+            <TableHead className="text-stone-400">Email</TableHead>
+            <TableHead className="text-stone-400">Phone</TableHead>
+            <TableHead className="text-stone-400">Role</TableHead>
+            <TableHead className="text-right text-stone-400">Actions</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {FIXTURE_USERS.map((user) => (
+            <TableRow key={user.id} className="border-amber-100/10 hover:bg-amber-50/5">
+              <TableCell className="font-medium text-stone-100">{user.name}</TableCell>
+              <TableCell className="text-stone-400">{user.email}</TableCell>
+              <TableCell className="text-stone-400">{user.phone ?? '—'}</TableCell>
+              <TableCell>
+                <span className="inline-block rounded-full bg-amber-50/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-stone-300">
+                  {user.roles.map((r) => r.role.name).join(', ') || 'No role'}
+                </span>
+              </TableCell>
+              <TableCell className="text-right">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  className="h-auto bg-amber-50/10 px-3 py-1.5 text-xs font-medium text-stone-100 hover:bg-amber-50/20"
+                >
+                  Edit
+                </Button>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
 
 export function UsersTab() {
   const queryClient = useQueryClient()
@@ -91,22 +165,24 @@ export function UsersTab() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="space-y-3">
-        <Skeleton className="h-14 w-full bg-amber-50/5" />
-        <Skeleton className="h-14 w-full bg-amber-50/5" />
-        <Skeleton className="h-14 w-full bg-amber-50/5" />
-      </div>
-    )
-  }
-
   return (
     <div>
-      {error && <p className="text-sm text-red-400">{error}</p>}
+      <Skeleton
+        name="admin-users-table"
+        loading={loading}
+        fallback={
+          <div className="space-y-3">
+            <div className="h-14 w-full rounded-xl bg-amber-50/5" />
+            <div className="h-14 w-full rounded-xl bg-amber-50/5" />
+            <div className="h-14 w-full rounded-xl bg-amber-50/5" />
+          </div>
+        }
+        fixture={<UsersFixtureTable />}
+      >
+        {error && <p className="text-sm text-red-400">{error}</p>}
 
-      <div className="overflow-hidden rounded-2xl border border-amber-100/10">
-        <Table>
+        <div className="overflow-hidden rounded-2xl border border-amber-100/10">
+          <Table>
           <TableHeader>
             <TableRow className="border-amber-100/10 hover:bg-transparent">
               <TableHead className="text-stone-400">Name</TableHead>
@@ -222,8 +298,9 @@ export function UsersTab() {
               ),
             )}
           </TableBody>
-        </Table>
-      </div>
+          </Table>
+        </div>
+      </Skeleton>
     </div>
   )
 }

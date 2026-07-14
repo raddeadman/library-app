@@ -1,0 +1,49 @@
+{
+  "breakpoints": {
+    "390": {
+      "name": "stats-loans-chart",
+      "viewportWidth": 308,
+      "width": 308,
+      "height": 256,
+      "bones": [
+        [
+          0,
+          0,
+          100,
+          256,
+          8
+        ]
+      ]
+    },
+    "768": {
+      "name": "stats-loans-chart",
+      "viewportWidth": 686,
+      "width": 686,
+      "height": 256,
+      "bones": [
+        [
+          0,
+          0,
+          100,
+          256,
+          8
+        ]
+      ]
+    },
+    "1280": {
+      "name": "stats-loans-chart",
+      "viewportWidth": 686,
+      "width": 686,
+      "height": 256,
+      "bones": [
+        [
+          0,
+          0,
+          100,
+          256,
+          8
+        ]
+      ]
+    }
+  }
+}

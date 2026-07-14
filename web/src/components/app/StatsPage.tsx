@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import { Link } from 'react-router-dom'
+import { Skeleton } from 'boneyard-js/react'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
-import { Skeleton } from '@/components/ui/skeleton'
 import { useBorrowedControllerFindAll } from '@/lib/api/generated/borrowed/borrowed'
 import type { BorrowedRecordDto } from '@/lib/api/generated/models'
 import { ApiError } from '@/lib/custom-fetch'
@@ -49,6 +49,20 @@ const topBooksChartConfig = {
   loans: { label: 'Loans', color: 'var(--chart-2)' },
 } satisfies ChartConfig
 
+// Rendered only while boneyard's capture browser snapshots these charts
+// (the real borrow-history query can't resolve during that pass).
+const FIXTURE_LOANS_OVER_TIME = [
+  { month: 'Jan 26', loans: 4 },
+  { month: 'Feb 26', loans: 7 },
+  { month: 'Mar 26', loans: 5 },
+]
+
+const FIXTURE_MOST_BORROWED = [
+  { title: 'Sample Title One', loans: 6 },
+  { title: 'Sample Title Two', loans: 4 },
+  { title: 'Sample Title Three', loans: 2 },
+]
+
 export function StatsPage() {
   const {
     data,
@@ -80,60 +94,88 @@ export function StatsPage() {
           Library Stats
         </h1>
 
-        {loading && (
-          <div className="mt-8 space-y-6">
-            <Skeleton className="h-64 w-full bg-amber-50/5" />
-            <Skeleton className="h-64 w-full bg-amber-50/5" />
-          </div>
-        )}
         {error && <p className="mt-8 text-sm text-red-400">{error}</p>}
 
-        {!loading && !error && (
+        {!error && (
           <div className="mt-8 space-y-8">
             <section className="rounded-2xl border border-amber-100/10 bg-amber-50/5 p-4">
               <h2 className="text-sm font-medium text-stone-300">Loans over time</h2>
-              {loansOverTime.length === 0 ? (
-                <p className="mt-3 text-sm text-stone-500">No loan history yet.</p>
-              ) : (
-                <ChartContainer config={loansChartConfig} className="mt-4 aspect-auto h-64 w-full">
-                  <BarChart data={loansOverTime}>
-                    <CartesianGrid vertical={false} stroke="var(--border)" />
-                    <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} />
-                    <YAxis allowDecimals={false} tickLine={false} axisLine={false} tickMargin={8} width={28} />
-                    <ChartTooltip content={<ChartTooltipContent />} />
-                    <Bar dataKey="loans" fill="var(--color-loans)" radius={4} />
-                  </BarChart>
-                </ChartContainer>
-              )}
+              <Skeleton
+                name="stats-loans-chart"
+                loading={loading}
+                className="mt-4 block"
+                fallback={<div className="h-64 w-full rounded-xl bg-amber-50/5" />}
+                fixture={
+                  <ChartContainer config={loansChartConfig} className="aspect-auto h-64 w-full">
+                    <BarChart data={FIXTURE_LOANS_OVER_TIME}>
+                      <CartesianGrid vertical={false} stroke="var(--border)" />
+                      <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} />
+                      <YAxis allowDecimals={false} tickLine={false} axisLine={false} tickMargin={8} width={28} />
+                      <Bar dataKey="loans" fill="var(--color-loans)" radius={4} />
+                    </BarChart>
+                  </ChartContainer>
+                }
+              >
+                {loansOverTime.length === 0 ? (
+                  <p className="text-sm text-stone-500">No loan history yet.</p>
+                ) : (
+                  <ChartContainer config={loansChartConfig} className="aspect-auto h-64 w-full">
+                    <BarChart data={loansOverTime}>
+                      <CartesianGrid vertical={false} stroke="var(--border)" />
+                      <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} />
+                      <YAxis allowDecimals={false} tickLine={false} axisLine={false} tickMargin={8} width={28} />
+                      <ChartTooltip content={<ChartTooltipContent />} />
+                      <Bar dataKey="loans" fill="var(--color-loans)" radius={4} />
+                    </BarChart>
+                  </ChartContainer>
+                )}
+              </Skeleton>
             </section>
 
             <section className="rounded-2xl border border-amber-100/10 bg-amber-50/5 p-4">
               <h2 className="text-sm font-medium text-stone-300">Most-borrowed books</h2>
-              {mostBorrowed.length === 0 ? (
-                <p className="mt-3 text-sm text-stone-500">No loan history yet.</p>
-              ) : (
-                <ChartContainer
-                  config={topBooksChartConfig}
-                  className="mt-4 aspect-auto w-full"
-                  style={{ height: `${Math.max(mostBorrowed.length * 36, 120)}px` }}
-                >
-                  <BarChart data={mostBorrowed} layout="vertical" margin={{ left: 12 }}>
-                    <CartesianGrid horizontal={false} stroke="var(--border)" />
-                    <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
-                    <YAxis
-                      dataKey="title"
-                      type="category"
-                      tickLine={false}
-                      axisLine={false}
-                      width={140}
-                      tick={{ fill: 'var(--muted-foreground)' }}
-                      tickFormatter={(value: string) => (value.length > 20 ? `${value.slice(0, 20)}…` : value)}
-                    />
-                    <ChartTooltip content={<ChartTooltipContent />} />
-                    <Bar dataKey="loans" fill="var(--color-loans)" radius={4} />
-                  </BarChart>
-                </ChartContainer>
-              )}
+              <Skeleton
+                name="stats-top-books-chart"
+                loading={loading}
+                className="mt-4 block"
+                fallback={<div className="h-32 w-full rounded-xl bg-amber-50/5" />}
+                fixture={
+                  <ChartContainer config={topBooksChartConfig} className="aspect-auto w-full" style={{ height: '120px' }}>
+                    <BarChart data={FIXTURE_MOST_BORROWED} layout="vertical" margin={{ left: 12 }}>
+                      <CartesianGrid horizontal={false} stroke="var(--border)" />
+                      <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
+                      <YAxis dataKey="title" type="category" tickLine={false} axisLine={false} width={140} />
+                      <Bar dataKey="loans" fill="var(--color-loans)" radius={4} />
+                    </BarChart>
+                  </ChartContainer>
+                }
+              >
+                {mostBorrowed.length === 0 ? (
+                  <p className="text-sm text-stone-500">No loan history yet.</p>
+                ) : (
+                  <ChartContainer
+                    config={topBooksChartConfig}
+                    className="aspect-auto w-full"
+                    style={{ height: `${Math.max(mostBorrowed.length * 36, 120)}px` }}
+                  >
+                    <BarChart data={mostBorrowed} layout="vertical" margin={{ left: 12 }}>
+                      <CartesianGrid horizontal={false} stroke="var(--border)" />
+                      <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
+                      <YAxis
+                        dataKey="title"
+                        type="category"
+                        tickLine={false}
+                        axisLine={false}
+                        width={140}
+                        tick={{ fill: 'var(--muted-foreground)' }}
+                        tickFormatter={(value: string) => (value.length > 20 ? `${value.slice(0, 20)}…` : value)}
+                      />
+                      <ChartTooltip content={<ChartTooltipContent />} />
+                      <Bar dataKey="loans" fill="var(--color-loans)" radius={4} />
+                    </BarChart>
+                  </ChartContainer>
+                )}
+              </Skeleton>
             </section>
           </div>
         )}
