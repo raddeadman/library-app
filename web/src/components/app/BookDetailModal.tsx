@@ -114,22 +114,18 @@ export function BookDetailModal({ book, onClose }: BookDetailModalProps) {
         </div>
 
         <div className="mt-5 rounded-2xl border border-amber-100/10 bg-amber-50/5 p-4">
+          {/*
+            No `name`/`fixture` here (unlike the other Skeleton usages in this
+            app) -- boneyard's capture only crawls the routes listed in
+            boneyard.config.json, and this modal only mounts when a user
+            clicks a book from the gallery, not on any of those routes. A
+            registered fixture would never actually get captured, so this
+            just uses the plain loading/fallback behavior instead of
+            carrying a dead reference to bones that don't exist.
+          */}
           <Skeleton
-            name="book-availability"
             loading={loadingStatus}
             fallback={<p className="text-sm text-stone-400">Checking availability…</p>}
-            fixture={
-              <div className="space-y-2">
-                <p className="text-sm">
-                  <span className="font-medium text-emerald-400">2 of 3 copies available</span>
-                </p>
-                <Progress
-                  value={66}
-                  aria-label="Copies available"
-                  className="[&_[data-slot=progress-track]]:bg-amber-50/10 [&_[data-slot=progress-indicator]]:bg-red-700"
-                />
-              </div>
-            }
           >
             {statusError && <p className="text-sm text-red-400">{statusError}</p>}
             {status && (
