@@ -9,6 +9,9 @@ import { ComponentsPage } from '@/components/app/ComponentsPage'
 import { LoginScreen } from '@/components/app/LoginScreen'
 import { useAuthControllerLogout, useAuthControllerMe } from '@/lib/api/generated/auth/auth'
 import type { AuthenticatedUserDto, LoginResponseDto } from '@/lib/api/generated/models'
+import { SessionProvider } from '@/lib/session'
+import { RoleGate } from '@/lib/role-gate'
+import { ADMIN_ROLES, STAFF_ROLES } from '@/lib/roles'
 
 const SESSION_STORAGE_KEY = 'rbac-app-session'
 
@@ -66,19 +69,53 @@ function App() {
     return <LoginScreen onLogin={handleLogin} />
   }
 
-  const isAdmin = session.user.roles.includes('ADMIN')
-  const isStaff = isAdmin || session.user.roles.includes('LIBRARIAN')
-
   return (
-    <Routes>
-      <Route path="/" element={<GalleryPage session={session} onLogout={handleLogout} />} />
-      <Route path="/borrow-list" element={isStaff ? <BorrowListPage /> : <Navigate to="/" replace />} />
-      <Route path="/calendar" element={isStaff ? <CalendarPage /> : <Navigate to="/" replace />} />
-      <Route path="/admin" element={isAdmin ? <AdminPage /> : <Navigate to="/" replace />} />
-      <Route path="/stats" element={isAdmin ? <StatsPage /> : <Navigate to="/" replace />} />
-      <Route path="/components" element={isAdmin ? <ComponentsPage /> : <Navigate to="/" replace />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <SessionProvider session={session}>
+      <Routes>
+        <Route path="/" element={<GalleryPage onLogout={handleLogout} />} />
+        <Route
+          path="/borrow-list"
+          element={
+            <RoleGate roles={STAFF_ROLES} fallback={<Navigate to="/" replace />}>
+              <BorrowListPage />
+            </RoleGate>
+          }
+        />
+        <Route
+          path="/calendar"
+          element={
+            <RoleGate roles={STAFF_ROLES} fallback={<Navigate to="/" replace />}>
+              <CalendarPage />
+            </RoleGate>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <RoleGate roles={ADMIN_ROLES} fallback={<Navigate to="/" replace />}>
+              <AdminPage />
+            </RoleGate>
+          }
+        />
+        <Route
+          path="/stats"
+          element={
+            <RoleGate roles={ADMIN_ROLES} fallback={<Navigate to="/" replace />}>
+              <StatsPage />
+            </RoleGate>
+          }
+        />
+        <Route
+          path="/components"
+          element={
+            <RoleGate roles={ADMIN_ROLES} fallback={<Navigate to="/" replace />}>
+              <ComponentsPage />
+            </RoleGate>
+          }
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </SessionProvider>
   )
 }
 
