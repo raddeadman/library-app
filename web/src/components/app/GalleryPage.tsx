@@ -200,7 +200,6 @@ export function GalleryPage({ onLogout }: GalleryPageProps) {
               </Match>
               <Match when={hasResults}>
                 <CircularGallery
-                  key={filteredBooks.map((b) => b.title).join('|')}
                   items={filteredBooks.map((b) => ({ image: coverUrl(b.isbn), text: b.title, id: b.id }))}
                   bend={Math.min(6, Math.max(1.5, 9 / Math.sqrt(Math.max(filteredBooks.length, 1))))}
                   borderRadius={0.06}

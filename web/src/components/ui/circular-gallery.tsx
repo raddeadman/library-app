@@ -498,6 +498,10 @@ class App {
   viewport!: { width: number; height: number };
   raf: number = 0;
   onItemClick?: (item: GalleryItem) => void;
+  bend!: number;
+  textColor!: string;
+  borderRadius!: number;
+  font!: string;
 
   boundOnResize!: () => void;
   boundOnWheel!: (e: Event) => void;
@@ -531,6 +535,10 @@ class App {
     this.container = container;
     this.scrollSpeed = scrollSpeed;
     this.onItemClick = onItemClick;
+    this.bend = bend;
+    this.textColor = textColor;
+    this.borderRadius = borderRadius;
+    this.font = font;
     this.scroll = { ease: scrollEase, current: 0, target: 0, last: 0 };
     this.onCheckDebounce = debounce(this.onCheck.bind(this), 200);
     this.createRenderer();
@@ -541,6 +549,18 @@ class App {
     this.createMedias(items, bend, textColor, borderRadius, font);
     this.update();
     this.addEventListeners();
+  }
+
+  /**
+   * Swaps in a new item set (and bend) without tearing down the renderer,
+   * camera, or scroll state — avoids the WebGL context re-init "flash" that a
+   * full remount (or effect-driven destroy/recreate) causes on every filter
+   * keystroke settle.
+   */
+  setItems(items: GalleryItem[] | undefined, bend: number) {
+    this.bend = bend;
+    this.medias.forEach(media => media.plane.setParent(null));
+    this.createMedias(items, bend, this.textColor, this.borderRadius, this.font);
   }
 
   createRenderer() {
@@ -873,18 +893,29 @@ export default function CircularGallery({
   onItemClick
 }: CircularGalleryProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const appRef = useRef<App>(undefined);
   const onItemClickRef = useRef(onItemClick);
   onItemClickRef.current = onItemClick;
+  // `items`/`bend` are applied in place by the effect below (they change
+  // together whenever the caller's filtered result set changes, e.g. on
+  // every debounced search-filter settle) — recreating the whole WebGL
+  // context for that would tear down and re-init the renderer/camera/scroll
+  // state, causing a visible "flash" and losing scroll position. Reading
+  // them from refs here keeps them out of the recreate effect's deps while
+  // still using the latest values whenever the App is (re)created.
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const bendRef = useRef(bend);
+  bendRef.current = bend;
 
   useEffect(() => {
     if (!containerRef.current) return;
-    let app: App | undefined;
     let isMounted = true;
     resolveFont(font, fontUrl).then(resolvedFont => {
       if (!isMounted || !containerRef.current) return;
-      app = new App(containerRef.current, {
-        items,
-        bend,
+      appRef.current = new App(containerRef.current, {
+        items: itemsRef.current,
+        bend: bendRef.current,
         textColor,
         borderRadius,
         font: resolvedFont,
@@ -895,9 +926,16 @@ export default function CircularGallery({
     });
     return () => {
       isMounted = false;
-      if (app) app.destroy();
+      appRef.current?.destroy();
+      appRef.current = undefined;
     };
-  }, [items, bend, textColor, borderRadius, font, fontUrl, scrollSpeed, scrollEase]);
+  }, [textColor, borderRadius, font, fontUrl, scrollSpeed, scrollEase]);
+
+  // Updates the existing App's medias in place — no renderer/camera teardown.
+  useEffect(() => {
+    appRef.current?.setItems(items, bend);
+  }, [items, bend]);
+
   return (
     <div
       className="w-full h-full overflow-hidden cursor-grab active:cursor-grabbing"
