@@ -44,14 +44,14 @@ export const usersModule = new Elysia({ prefix: '/users', tags: ['users'] })
     },
   )
   .patch(
-    '/:id/role',
+    '/:id/roles',
     ({ params, body, authUser }) => {
       const currentUser = requireRoles(authUser, RoleName.ADMIN);
-      return usersService.changeUserRole(params.id, body.role, currentUser.id);
+      return usersService.setUserRoles(params.id, body.roles, currentUser.id);
     },
     {
-      body: 'ChangeRoleDto',
+      body: 'SetRolesDto',
       response: 'UserDto',
-      detail: { operationId: 'usersControllerChangeRole' },
+      detail: { operationId: 'usersControllerSetRoles' },
     },
   );

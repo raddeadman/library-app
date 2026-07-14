@@ -16,11 +16,26 @@ async function upsertUser(
   phone: string,
   username: string,
   password: string,
-  role: { id: string; name: RoleName },
+  roleRecords: { id: string; name: RoleName }[],
 ) {
   const existing = await db.query.users.findFirst({ where: eq(users.email, email) });
   if (!existing) {
-    return usersService.createUser({ name, email, phone, username, password, role: role.name });
+    const [firstRole, ...restRoles] = roleRecords;
+    const created = await usersService.createUser({
+      name,
+      email,
+      phone,
+      username,
+      password,
+      role: firstRole.name,
+    });
+    if (restRoles.length > 0) {
+      await db
+        .insert(userRoles)
+        .values(restRoles.map((role) => ({ userId: created.id, roleId: role.id })))
+        .onConflictDoNothing({ target: [userRoles.userId, userRoles.roleId] });
+    }
+    return created;
   }
 
   await db.update(users).set({ phone }).where(eq(users.id, existing.id));
@@ -31,7 +46,7 @@ async function upsertUser(
     .onConflictDoUpdate({ target: credentials.userId, set: { username, passwordHash } });
   await db
     .insert(userRoles)
-    .values({ userId: existing.id, roleId: role.id })
+    .values(roleRecords.map((role) => ({ userId: existing.id, roleId: role.id })))
     .onConflictDoNothing({ target: [userRoles.userId, userRoles.roleId] });
 
   return existing;
@@ -154,16 +169,24 @@ async function main() {
   const librarianRole = await upsertRole(RoleName.LIBRARIAN);
   const userRole = await upsertRole(RoleName.USER);
 
-  await upsertUser('Alice Admin', 'admin@example.com', '+1 (555) 010-1001', 'admin', 'admin123', adminRole);
+  await upsertUser('Alice Admin', 'admin@example.com', '+1 (555) 010-1001', 'admin', 'admin123', [adminRole]);
   await upsertUser(
     'Lucas Librarian',
     'librarian@example.com',
     '+1 (555) 010-1002',
     'librarian',
     'librarian123',
-    librarianRole,
+    [librarianRole],
   );
-  await upsertUser('Uma User', 'user@example.com', '+1 (555) 010-1003', 'user', 'user123', userRole);
+  await upsertUser('Uma User', 'user@example.com', '+1 (555) 010-1003', 'user', 'user123', [userRole]);
+  await upsertUser(
+    'Mia Multirole',
+    'multirole@example.com',
+    '+1 (555) 010-1004',
+    'multirole',
+    'multirole123',
+    [adminRole, librarianRole],
+  );
 
   for (const book of CATALOG) {
     await db
@@ -176,6 +199,7 @@ async function main() {
   console.log('  admin@example.com    / username: admin      / password: admin123');
   console.log('  librarian@example.com/ username: librarian  / password: librarian123');
   console.log('  user@example.com     / username: user       / password: user123');
+  console.log('  multirole@example.com/ username: multirole  / password: multirole123 (ADMIN+LIBRARIAN)');
   console.log(`  ${CATALOG.length} books upserted into the catalog`);
 }
 

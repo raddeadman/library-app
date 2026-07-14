@@ -264,20 +264,24 @@
           }
         }
       },
-      "ChangeRoleDto": {
+      "SetRolesDto": {
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "role"
+          "roles"
         ],
         "properties": {
-          "role": {
-            "type": "string",
-            "enum": [
-              "ADMIN",
-              "LIBRARIAN",
-              "USER"
-            ]
+          "roles": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ADMIN",
+                "LIBRARIAN",
+                "USER"
+              ]
+            }
           }
         }
       },
@@ -817,7 +821,7 @@
         }
       }
     },
-    "/users/{id}/role": {
+    "/users/{id}/roles": {
       "patch": {
         "parameters": [
           {
@@ -841,7 +845,7 @@
             "description": ""
           }
         },
-        "operationId": "usersControllerChangeRole",
+        "operationId": "usersControllerSetRoles",
         "tags": [
           "users"
         ],
@@ -850,7 +854,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ChangeRoleDto"
+                "$ref": "#/components/schemas/SetRolesDto"
               }
             }
           }

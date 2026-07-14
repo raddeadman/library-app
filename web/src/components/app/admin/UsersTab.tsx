@@ -7,15 +7,9 @@ import { z } from 'zod'
 import { Show } from '@/lib/control-flow'
 import { Skeleton } from 'boneyard-js/react'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import {
   Table,
   TableBody,
@@ -26,8 +20,8 @@ import {
 } from '@/components/ui/table'
 import {
   getUsersControllerFindAllQueryKey,
-  useUsersControllerChangeRole,
   useUsersControllerFindAll,
+  useUsersControllerSetRoles,
   useUsersControllerUpdate,
 } from '@/lib/api/generated/users/users'
 import type { UserDto } from '@/lib/api/generated/models'
@@ -38,10 +32,17 @@ const editUserSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   email: z.string().min(1, 'Email is required').email('Invalid email'),
   phone: z.string().optional(),
-  role: z.enum(ROLES),
+  roles: z.array(z.enum(ROLES)).min(1, 'At least one role is required'),
 })
 
 type EditUserFormValues = z.infer<typeof editUserSchema>
+
+function sameRoleSet(a: string[], b: string[]) {
+  if (a.length !== b.length) return false
+  const sortedA = [...a].sort()
+  const sortedB = [...b].sort()
+  return sortedA.every((role, index) => role === sortedB[index])
+}
 
 // Rendered only while boneyard's capture browser snapshots this table
 // (the real users query can't resolve during that pass).
@@ -182,25 +183,34 @@ function UserEditRow({ form, saving, saveError, onSave, onCancel }: UserEditRowP
               />
             </Field>
             <Field>
-              <FieldLabel className="text-xs text-stone-400">Role</FieldLabel>
+              <FieldLabel className="text-xs text-stone-400">Roles</FieldLabel>
               <Controller
                 control={form.control}
-                name="role"
+                name="roles"
                 render={({ field }) => (
-                  <Select value={field.value} onValueChange={(role) => field.onChange(role ?? field.value)}>
-                    <SelectTrigger className="h-auto w-full border-amber-100/10 bg-amber-50/5 px-3 py-2 text-sm text-stone-100 focus-visible:border-amber-600/60">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="border-amber-100/10 bg-[#1c130c] text-stone-100">
-                      {ROLES.map((r) => (
-                        <SelectItem key={r} value={r}>
+                  <div className="flex flex-wrap gap-4 rounded-md border border-amber-100/10 bg-amber-50/5 px-3 py-2">
+                    {ROLES.map((r) => {
+                      const checked = field.value.includes(r)
+                      return (
+                        <label key={r} className="flex items-center gap-2 text-sm text-stone-100">
+                          <Checkbox
+                            checked={checked}
+                            onCheckedChange={(next) => {
+                              if (next) {
+                                field.onChange([...field.value, r])
+                              } else {
+                                field.onChange(field.value.filter((role) => role !== r))
+                              }
+                            }}
+                          />
                           {r}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                        </label>
+                      )
+                    })}
+                  </div>
                 )}
               />
+              <FieldError errors={[form.formState.errors.roles]} />
             </Field>
           </div>
 
@@ -247,13 +257,13 @@ export function UsersTab() {
   const [editingId, setEditingId] = useState<string | null>(null)
 
   const updateMutation = useUsersControllerUpdate<unknown>()
-  const changeRoleMutation = useUsersControllerChangeRole<unknown>()
-  const saving = updateMutation.isPending || changeRoleMutation.isPending
-  const saveError = updateMutation.error ?? changeRoleMutation.error
+  const setRolesMutation = useUsersControllerSetRoles<unknown>()
+  const saving = updateMutation.isPending || setRolesMutation.isPending
+  const saveError = updateMutation.error ?? setRolesMutation.error
 
   const form = useForm<EditUserFormValues>({
     resolver: zodResolver(editUserSchema),
-    defaultValues: { name: '', email: '', phone: '', role: Role.USER },
+    defaultValues: { name: '', email: '', phone: '', roles: [Role.USER] },
   })
 
   function startEdit(user: UserDto) {
@@ -262,7 +272,7 @@ export function UsersTab() {
       name: user.name,
       email: user.email,
       phone: user.phone ?? '',
-      role: (user.roles[0]?.role.name ?? Role.USER) as EditUserFormValues['role'],
+      roles: user.roles.map((r) => r.role.name) as EditUserFormValues['roles'],
     })
   }
 
@@ -272,14 +282,14 @@ export function UsersTab() {
         id: user.id,
         data: { name: values.name, email: values.email, phone: values.phone },
       })
-      const currentRole = user.roles[0]?.role.name
-      if (values.role !== currentRole) {
-        await changeRoleMutation.mutateAsync({ id: user.id, data: { role: values.role } })
+      const currentRoles = user.roles.map((r) => r.role.name)
+      if (!sameRoleSet(values.roles, currentRoles)) {
+        await setRolesMutation.mutateAsync({ id: user.id, data: { roles: values.roles } })
       }
       setEditingId(null)
       queryClient.invalidateQueries({ queryKey: getUsersControllerFindAllQueryKey() })
     } catch {
-      // updateMutation/changeRoleMutation already carry the failure in their `error` state
+      // updateMutation/setRolesMutation already carry the failure in their `error` state
     }
   }
 
