@@ -93,7 +93,7 @@ export function GalleryPage({ onLogout }: GalleryPageProps) {
   }
 
   return (
-    <PageShell className="flex min-h-screen flex-col overflow-x-hidden" overlayFixed>
+    <PageShell className="flex h-svh flex-col overflow-hidden" overlayFixed>
       <div className="relative z-40 flex flex-shrink-0 flex-wrap items-center justify-end gap-3 px-6 pt-3 text-xs text-stone-300">
         {NAV_LINKS.map((link) => (
           <RoleGate key={link.to} roles={link.roles}>
@@ -123,8 +123,8 @@ export function GalleryPage({ onLogout }: GalleryPageProps) {
         </h1>
       </header>
 
-      <main className="relative z-10 mx-auto w-full max-w-5xl flex-1 px-4 pb-16 sm:px-6">
-        <div className="mx-auto flex w-full max-w-md flex-col items-center gap-2">
+      <main className="relative z-10 mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-2 pb-2 sm:px-4">
+        <div className="mx-auto flex w-full max-w-md flex-shrink-0 flex-col items-center gap-2 px-2 sm:px-0">
           <Popover open={suggestionsOpen && suggestions.length > 0} onOpenChange={setSuggestionsOpen}>
             <PopoverTrigger
               render={
@@ -174,12 +174,14 @@ export function GalleryPage({ onLogout }: GalleryPageProps) {
           </p>
         </div>
 
-        <div className="mt-6">
+        {/* ~50vh gallery leaves Ex Libris + search above the fold; absolute
+            children fill this box (boneyard's content wrapper has no height). */}
+        <div className="relative mt-2 min-h-0 w-full flex-1">
           <Skeleton
             name="catalog-gallery"
             loading={loadingCatalog}
-            className="relative block h-72 w-full"
-            fallback={<div className="h-72 w-full rounded-2xl bg-amber-50/5" />}
+            className="absolute inset-0 block h-full min-h-[16rem] w-full"
+            fallback={<div className="h-full w-full rounded-2xl bg-[#241a10]" />}
             fixture={
               <CircularGallery
                 items={FIXTURE_GALLERY_ITEMS}
@@ -194,14 +196,14 @@ export function GalleryPage({ onLogout }: GalleryPageProps) {
           >
             <Switch>
               <Match when={catalogError}>
-                <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center">
                   <p className="text-sm text-red-400">{catalogError}</p>
                 </div>
               </Match>
               <Match when={hasResults}>
                 <CircularGallery
                   items={filteredBooks.map((b) => ({ image: coverUrl(b.isbn), text: b.title, id: b.id }))}
-                  bend={Math.min(6, Math.max(1.5, 9 / Math.sqrt(Math.max(filteredBooks.length, 1))))}
+                  bend={Math.min(6, Math.max(2, 10 / Math.sqrt(Math.max(filteredBooks.length, 1))))}
                   borderRadius={0.06}
                   textColor="#ffffff"
                   font="600 24px Playfair Display, serif"
@@ -214,7 +216,7 @@ export function GalleryPage({ onLogout }: GalleryPageProps) {
                 />
               </Match>
               <Match when={true}>
-                <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center">
                   <span className="text-2xl">🔍</span>
                   <p className="text-lg font-medium text-white">No books found</p>
                   <p className="text-sm text-stone-300">
@@ -227,7 +229,7 @@ export function GalleryPage({ onLogout }: GalleryPageProps) {
         </div>
       </main>
 
-      <footer className="relative z-10 flex-shrink-0 px-6 py-4 text-center text-xs text-stone-500">
+      <footer className="relative z-10 flex-shrink-0 px-6 py-3 text-center text-xs text-stone-500">
         Book covers courtesy of{' '}
         <a
           href="https://openlibrary.org"
