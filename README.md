@@ -12,6 +12,17 @@ Bun + Elysia + Drizzle RBAC demo: JWT auth, roles (ADMIN / LIBRARIAN / USER), bo
 
 ## Setup
 
+### Docker (whole app, no Bun/pnpm on host)
+
+```bash
+cp .env.example .env   # set JWT_SECRET at minimum
+docker compose up --build
+```
+
+Brings up Postgres, runs migrations + seed, then starts the API (`http://localhost:3211`) and frontend (`http://localhost:5173`). See `docs/deploy.md` for prod deployment notes.
+
+### Without Docker
+
 pnpm workspace: backend in `api/`, frontend in `web/`, one `pnpm install` at the root for both.
 
 ```bash
@@ -19,11 +30,11 @@ pnpm workspace: backend in `api/`, frontend in `web/`, one `pnpm install` at the
 pnpm install
 ```
 
-### Backend
+#### Backend
 
 ```bash
 cp api/.env.example api/.env
-# start a Postgres instance and point DATABASE_URL in api/.env at it (or: docker compose up -d)
+# start a Postgres instance and point DATABASE_URL in api/.env at it (or: docker compose up -d postgres)
 pnpm -F api db:migrate
 pnpm -F api db:seed
 pnpm -F api start:dev
@@ -33,7 +44,7 @@ Runs on `http://localhost:3211` (`PORT` in `api/.env`). Swagger docs at `/docs` 
 
 Env vars (`api/.env`, see `api/.env.example`): `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `PORT`, `CORS_ORIGIN` (must include the frontend's origin — defaults to `http://localhost:5173`), `NODE_ENV`.
 
-### Frontend
+#### Frontend
 
 ```bash
 cp web/.env.example web/.env
@@ -42,7 +53,7 @@ pnpm -F web dev
 
 Runs on `http://localhost:5173`. Env var (`web/.env`, see `web/.env.example`): `VITE_API_BASE_URL` — must point at the running backend (default `http://localhost:3211`).
 
-### Running both together
+#### Running both together
 
 Start the backend first, then the frontend, in two terminals — the frontend calls the backend at `VITE_API_BASE_URL` and the backend must allow the frontend's origin via `CORS_ORIGIN`. With both `.env` files left at their defaults (backend on `3211`, frontend on `5173`) this works out of the box.
 
