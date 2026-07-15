@@ -32,7 +32,7 @@ docker pull ghcr.io/raddeadman/library-app-api:latest
 docker pull ghcr.io/raddeadman/library-app-web:latest
 ```
 
-Point `docker-compose.yml`'s `api`/`web` services at these images (instead of `build:`) to run the published build without a local checkout.
+Point `docker-compose.yml`'s `api`/`web` services at these images (instead of `build:`) to run the published build without a local checkout. The `api` image still needs `DATABASE_URL`/`JWT_SECRET` env vars and a migrated Postgres, same as running it from source.
 
 ### Without Docker
 
