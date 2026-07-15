@@ -68,14 +68,24 @@ pnpm -F web dev           # http://localhost:5173
 
 Seeded accounts: `admin`/`admin123` (ADMIN), `librarian`/`librarian123` (LIBRARIAN), `user`/`user123` (USER).
 
+## CI/CD
+
+`.github/workflows/ci.yml` -- on every PR and push to `main`: two parallel jobs, `api` (eslint, `tsc --noEmit`, `bun test` against an in-process pglite DB -- no Postgres service needed) and `web` (oxlint, `tsc -b --noEmit`, `bun test`, `vite build`). Both install with `pnpm install --filter=<pkg> --frozen-lockfile` and cache the pnpm store via `actions/setup-node`'s `cache: pnpm`. The `web` job runs `pnpm --filter=web exec orval` before lint/typecheck/test since `web/src/lib/api/generated/` is gitignored and only `build`'s `prebuild` hook regenerates it automatically. `concurrency` cancels superseded runs per ref.
+
+`.github/workflows/build.yml` -- buildx-builds both images (`api/Dockerfile`, `web/Dockerfile`) on every PR and push to `main`, matrixed, with GHA layer caching (`type=gha`, scoped per image). PRs build only (proves the Dockerfiles); a push to `main` additionally logs into `ghcr.io` with the repo's `GITHUB_TOKEN` (`packages: write`, no PAT) and publishes `ghcr.io/raddeadman/library-app-{api,web}` tagged `latest` + short commit SHA via `docker/metadata-action`.
+
+Backend test infra note: `api/test/setup.mts` (preloaded via `api/bunfig.toml`) spins up an in-process PGlite instance for every test run. It must call `client.close()` in a global `afterAll` -- without it, PGlite's WASM instance keeps the event loop alive after the last test finishes and `bun test` exits non-zero even when every test passes, which would leave CI permanently red regardless of code changes.
+
 ## Checks before calling something done
 
 ```bash
 pnpm lint && pnpm typecheck    # both packages, via root pnpm -F scripts
 pnpm -F web build              # includes prebuild orval regen + tsc -b + vite build
+pnpm -F api test               # bun test, against an in-process pglite DB -- no Postgres needed
+pnpm -F web test               # bun test
 ```
 
-There is no backend test suite yet -- `pnpm -F api test` (`bun test`) exits non-zero with "0 test files matching" until one exists, so it's deliberately left out of the chained check above. Verify backend behavior changes live instead: boot the app (`pnpm -F api start:dev`) and exercise the actual routes with `curl` against a real Postgres, the way every step of the Elysia migration was verified.
+For anything not covered by the test suite, verify live: boot the app (`pnpm -F api start:dev`) and exercise the actual routes with `curl` against a real Postgres, the way every step of the Elysia migration was verified.
 
 ## Conventions
 

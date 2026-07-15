@@ -1,4 +1,4 @@
-import { mock } from 'bun:test';
+import { afterAll, mock } from 'bun:test';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
@@ -26,3 +26,7 @@ await migrate(testDb, {
 void mock.module(`${import.meta.dir}/../src/elysia/db.ts`, () => ({
   db: testDb,
 }));
+
+// Without this, PGlite's WASM instance keeps the event loop alive after the
+// last test finishes -- bun exits non-zero even though every test passed.
+afterAll(() => client.close());

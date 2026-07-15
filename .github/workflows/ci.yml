@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PNPM_VERSION: 11.10.0
+  NODE_VERSION: 22.22.1
+  BUN_VERSION: 1.3.14
+
+jobs:
+  api:
+    name: api (lint / typecheck / test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install dependencies
+        run: pnpm install --filter=api --frozen-lockfile
+
+      - name: Lint
+        run: pnpm -F api lint
+
+      - name: Typecheck
+        run: pnpm -F api typecheck
+
+      - name: Test
+        run: pnpm -F api test
+
+  web:
+    name: web (lint / typecheck / test / build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Install dependencies
+        run: pnpm install --filter=web --frozen-lockfile
+
+      # web/src/lib/api/generated is gitignored (regenerated from the committed
+      # api/docs/openapi.json) -- lint/typecheck/test all need it on disk, and
+      # only `build`'s `prebuild` hook regenerates it automatically.
+      - name: Generate API client
+        run: pnpm --filter=web exec orval
+
+      - name: Lint
+        run: pnpm -F web lint
+
+      - name: Typecheck
+        run: pnpm -F web typecheck
+
+      - name: Test
+        run: pnpm -F web test
+
+      - name: Build
+        run: pnpm -F web build
