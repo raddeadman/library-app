@@ -13,7 +13,7 @@ pnpm workspace: `api` (backend) + `web` (frontend), pnpm the only package manage
 ```
 pnpm-workspace.yaml    lists the api + web packages
 package.json           workspace root -- shared pnpm -F scripts only, no deps of its own
-docker-compose.yml     local Postgres (postgres:17-alpine, localhost:5435)
+docker-compose.yml     full stack -- postgres:17-alpine (localhost:5435), api, migrate (one-shot), web
 api/                   Bun + Elysia backend
   src/
     elysia/              db.ts (plain drizzle(pool, { schema }) singleton, no DI) + index.ts (app entrypoint,
@@ -41,11 +41,13 @@ web/                   React + Vite + Tailwind SPA
 
 ## Running it
 
-Bun must be on `$PATH` (`export PATH="$HOME/.bun/bin:$PATH"` if a fresh shell doesn't have it). Node + pnpm run the workspace tooling (drizzle-kit, orval, vite); Bun runs the backend itself.
+Full stack via Docker, no Bun/pnpm on host needed: `docker compose up --build` (see root `.env.example` for `JWT_SECRET`/`CORS_ORIGIN`/`VITE_API_BASE_URL`). Brings up postgres, runs the `migrate` one-shot service (drizzle-kit migrate + idempotent seed), then `api` (`localhost:3211`) and `web` (`localhost:5173`). See `docs/deploy.md` for prod deployment notes and `api/Dockerfile`/`web/Dockerfile` for image details.
+
+For host-side dev (hot reload, debugging): Bun must be on `$PATH` (`export PATH="$HOME/.bun/bin:$PATH"` if a fresh shell doesn't have it). Node + pnpm run the workspace tooling (drizzle-kit, orval, vite); Bun runs the backend itself.
 
 ```bash
-docker compose up -d     # Postgres on localhost:5435
-pnpm install              # one install at the root, hydrates both packages
+docker compose up -d postgres   # Postgres only, on localhost:5435
+pnpm install                     # one install at the root, hydrates both packages
 ```
 
 Backend (needs Postgres reachable at `DATABASE_URL` in `api/.env`, see `api/.env.example`):
