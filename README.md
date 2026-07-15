@@ -1,5 +1,7 @@
 # rbac-app
 
+[![CI](https://github.com/raddeadman/library-app/actions/workflows/ci.yml/badge.svg)](https://github.com/raddeadman/library-app/actions/workflows/ci.yml)
+
 Bun + Elysia + Drizzle RBAC demo: JWT auth, roles (ADMIN / LIBRARIAN / USER), book lending.
 
 ## Schema
@@ -20,6 +22,17 @@ docker compose up --build
 ```
 
 Brings up Postgres, runs migrations + seed, then starts the API (`http://localhost:3211`) and frontend (`http://localhost:5173`). See `docs/deploy.md` for prod deployment notes.
+
+### Pull the published images
+
+Every merge to `main` builds and publishes both images to GHCR (see `.github/workflows/build.yml`), tagged with `latest` and the commit SHA:
+
+```bash
+docker pull ghcr.io/raddeadman/library-app-api:latest
+docker pull ghcr.io/raddeadman/library-app-web:latest
+```
+
+Point `docker-compose.yml`'s `api`/`web` services at these images (instead of `build:`) to run the published build without a local checkout.
 
 ### Without Docker
 
